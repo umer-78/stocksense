@@ -49,8 +49,8 @@ English.
   variant; when it turns "Reorder now" Forelark logs an alert (at most once a
   day per variant) and fires the Shopify Flow trigger "Item needs reordering"
   (`extensions/reorder-alert/`), so merchants can email, Slack or tag from Flow.
-- **AI assistants (MCP).** Pro shops can create an API key and connect Claude
-  or any MCP client to `/mcp` (read-only tools: stock summary, reorder list,
+- **AI assistants (MCP).** Pro shops can create an API key and connect any AI
+  assistant or MCP client to `/mcp` (read-only tools: stock summary, reorder list,
   variant forecast, purchase orders — `app/lib/mcp.ts`). Keys are stored only
   as scrypt hashes; the endpoint caps request size and batch length and
   rate-limits per address and per shop (`app/lib/rate-limit.ts`).

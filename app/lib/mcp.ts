@@ -1,6 +1,6 @@
 /**
- * A small, read-only Model Context Protocol (MCP) server, so AI assistants such
- * as Claude can answer "what should I reorder?" from a shop's Forelark data.
+ * A small, read-only Model Context Protocol (MCP) server, so AI assistants
+ * can answer "what should I reorder?" from a shop's Forelark data.
  *
  * Transport: Streamable HTTP with plain JSON responses (no sessions, no SSE).
  * This module is pure: data access is injected, so it is unit-testable.

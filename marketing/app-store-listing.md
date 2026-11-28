@@ -38,7 +38,7 @@ Stocky, Shopify's native inventory app, shut down on August 31, 2026. Forelark h
 
 **Alerts before you run out.** When a variant turns "Reorder now" Forelark logs an alert and fires a Shopify Flow trigger, so you can get an email, a Slack message or a tag.
 
-**Ask your AI assistant.** On Pro, connect Claude or any MCP-compatible assistant with a read-only key and ask what to reorder this week.
+**Ask your AI assistant.** On Pro, connect any MCP-compatible AI assistant with a read-only key and ask what to reorder this week.
 
 **Bring your Stocky history.** Import Stocky CSV exports (variants and PO history) as a reference with a preview before you confirm. Suppliers are added in Forelark, one click per product vendor.
 

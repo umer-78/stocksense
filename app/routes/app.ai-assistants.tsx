@@ -74,7 +74,7 @@ export default function AiAssistants() {
 
   const newKey = actionData?.key ?? null;
   const keyText = newKey ?? "YOUR_KEY";
-  const claudeCode = `claude mcp add --transport http forelark ${data.endpoint} --header "Authorization: Bearer ${keyText}"`;
+  const cliCommand = `claude mcp add --transport http forelark ${data.endpoint} --header "Authorization: Bearer ${keyText}"`;
   const genericConfig = JSON.stringify(
     { mcpServers: { forelark: { type: "http", url: data.endpoint, headers: { Authorization: `Bearer ${keyText}` } } } },
     null,
@@ -101,7 +101,7 @@ export default function AiAssistants() {
             {data.blocked && (
               <Banner tone="warning" title="AI assistant access is a Pro feature">
                 <InlineStack gap="300" blockAlign="center">
-                  <Text as="p">Upgrade to Pro to ask Claude and other assistants about your stock.</Text>
+                  <Text as="p">Upgrade to Pro to ask your AI assistant about your stock.</Text>
                   <Button url="/app/billing" variant="primary">
                     See plans
                   </Button>
@@ -114,7 +114,7 @@ export default function AiAssistants() {
                   Ask an AI assistant about your stock
                 </Text>
                 <Text as="p">
-                  Connect Claude, or any assistant that supports the Model Context Protocol (MCP), and ask things like &quot;What do I need to reorder this week?&quot; or &quot;Why is the Trail Runner flagged?&quot;. Answers come from your Forelark forecasts.
+                  Connect any AI assistant that supports the Model Context Protocol (MCP) and ask things like &quot;What do I need to reorder this week?&quot; or &quot;Why is the Trail Runner flagged?&quot;. Answers come from your Forelark forecasts.
                 </Text>
                 <List>
                   <List.Item>Read-only: an assistant can look at forecasts and purchase orders but cannot change anything.</List.Item>
@@ -182,8 +182,8 @@ export default function AiAssistants() {
                 <Text as="h2" variant="headingMd">
                   Set up
                 </Text>
-                <Text as="p">Claude Code: run this once in a terminal.</Text>
-                <CodeBlock>{claudeCode}</CodeBlock>
+                <Text as="p">Command-line assistant: run this once in a terminal.</Text>
+                <CodeBlock>{cliCommand}</CodeBlock>
                 <Text as="p">Other assistants: add this to their MCP settings.</Text>
                 <CodeBlock>{genericConfig}</CodeBlock>
               </BlockStack>

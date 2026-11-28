@@ -105,7 +105,7 @@ const PLAN_FEATURES: Record<PlanId, string[]> = {
   pro: [
     "Unlimited variants",
     "Everything in Growth",
-    "Ask Claude or other AI assistants about your stock (MCP)",
+    "Ask your AI assistant about your stock (MCP)",
     "14-day free trial",
   ],
 };

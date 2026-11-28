@@ -55,7 +55,7 @@ Forelark
 - Stocky CSV import, including supplier lead times
 - Suppliers and purchase orders: send, receive and export as CSV
 - Low-stock alerts with a Shopify Flow trigger
-- Ask Claude or other AI assistants about your stock (Pro)
+- Ask your AI assistant about your stock (Pro)
 
 **Search terms**
 inventory forecast, reorder point, stocky alternative, demand planning, purchase orders
