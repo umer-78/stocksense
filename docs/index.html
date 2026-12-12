@@ -169,6 +169,13 @@
   .ex-head .sku { font: 500 12px/1 var(--mono); color: var(--muted); }
   .pill { font: 600 11px/1 var(--sans); letter-spacing: 0.04em; text-transform: uppercase; padding: 5px 9px; border-radius: 999px; }
   .pill.crit { color: var(--crit); background: color-mix(in srgb, var(--crit) 14%, transparent); }
+  .pill.warn { color: var(--warn, #a46a12); background: color-mix(in srgb, var(--warn, #a46a12) 14%, transparent); }
+  .pill.ok { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .ex-controls { display: grid; gap: 12px; padding: 12px 18px 14px; border-top: 1px solid var(--line); }
+  .ex-controls label { display: grid; gap: 6px; font-size: 13px; color: var(--ink-soft); }
+  .ex-controls label span { display: flex; justify-content: space-between; gap: 12px; }
+  .ex-controls output { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
+  .ex-controls input[type="range"] { width: 100%; accent-color: var(--accent); }
   .ex-body { padding: 6px 18px 12px; }
   .row { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
   .row:last-child { border-bottom: 0; }
@@ -277,18 +284,22 @@
     <div class="ex" role="figure" aria-label="A worked forecast for one variant, as the app shows it">
       <div class="ex-head">
         <div><b>Trail Runner, UK 9</b><br><span class="sku">SKU TR-UK9-BLK</span></div>
-        <span class="pill crit">Reorder now</span>
+        <span class="pill crit" data-ex="pill" aria-live="polite">Reorder now</span>
       </div>
       <div class="ex-body">
         <div class="row"><span class="k">Average daily sales<span class="why">42 units sold over the last 60 days</span></span><span class="v">0.70 / day</span></div>
         <div class="row"><span class="k">Available today<span class="why">sellable stock, after open orders</span></span><span class="v">6</span></div>
         <div class="row"><span class="k">Days to stockout<span class="why">6 on hand divided by 0.70 per day</span></span><span class="v">8.6 days</span></div>
-        <div class="row"><span class="k">Lead-time demand<span class="why">0.70 / day over a 14-day supplier lead time</span></span><span class="v">9.8</span></div>
-        <div class="row"><span class="k">Safety stock<span class="why">20% buffer on lead-time demand, rounded up</span></span><span class="v">2</span></div>
-        <div class="row"><span class="k">Reorder point<span class="why">9.8 + 2, rounded up. 6 on hand is below it</span></span><span class="v">12</span></div>
-        <div class="row key"><span class="k">Suggested order<span class="why">30 days of cover (21) + safety stock (2), minus 6 on hand</span></span><span class="v">17 units</span></div>
+        <div class="row"><span class="k">Lead-time demand<span class="why" data-ex="ltd-why">0.70 / day over a 14-day supplier lead time</span></span><span class="v" data-ex="ltd">9.8</span></div>
+        <div class="row"><span class="k">Safety stock<span class="why" data-ex="ss-why">20% buffer on lead-time demand, rounded up</span></span><span class="v" data-ex="ss">2</span></div>
+        <div class="row"><span class="k">Reorder point<span class="why" data-ex="rop-why">9.8 + 2, rounded up. 6 on hand is below it</span></span><span class="v" data-ex="rop">12</span></div>
+        <div class="row key"><span class="k">Suggested order<span class="why" data-ex="order-why">30 days of cover (21) + safety stock (2), minus 6 on hand</span></span><span class="v" data-ex="order">17 units</span></div>
       </div>
-      <div class="ex-foot">Every value on this card is derived from your data. Nothing is a black box, and thin-data forecasts are flagged honestly.</div>
+      <div class="ex-controls">
+        <label><span>Supplier lead time <output id="ex-lt-out" for="ex-lt">14 days</output></span><input id="ex-lt" type="range" min="7" max="30" step="1" value="14"></label>
+        <label><span>Safety stock <output id="ex-ss-out" for="ex-ss">20%</output></span><input id="ex-ss" type="range" min="10" max="40" step="5" value="20"></label>
+      </div>
+      <div class="ex-foot">Move the sliders and the card recomputes, as the app does. Every value on this card is derived from your data. Nothing is a black box, and thin-data forecasts are flagged honestly.</div>
     </div>
   </div>
 </div>
@@ -425,5 +436,6 @@
     <span class="sp">Built by <a href="https://github.com/umer-78">Umer Hashmi</a></span>
   </div>
 </footer>
+<script src="sku-card.js" defer></script>
 </body>
 </html>
