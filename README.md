@@ -9,6 +9,10 @@ Admin API, computes sales velocity per variant, projects days-to-stockout, and
 suggests reorder quantities — and explains every recommendation in plain
 English.
 
+[![Forelark landing page with a worked forecast card](docs/images/landing.jpg)](https://umer-78.github.io/stocksense/)
+
+Live site: https://umer-78.github.io/stocksense/
+
 ## Features
 
 - **Forecasting model, built from scratch.** For each variant the app fits a
