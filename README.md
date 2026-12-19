@@ -143,3 +143,6 @@ Unlisted-first launch planned (installable by direct link, not in App Store
 search), then public review (30–50 day queue). See `.ai/plan.md` for the
 current step and the roadmap (per-variant settings overrides, ShopifyQL sales
 history, multi-instance cache).
+## License
+
+[MIT](LICENSE)
