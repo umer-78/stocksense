@@ -1,10 +1,16 @@
-import type { HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
-import { Link, Outlet, useLoaderData, useRouteError } from "@remix-run/react";
-import { boundary } from "@shopify/shopify-app-remix/server";
-import { AppProvider } from "@shopify/shopify-app-remix/react";
+import {
+  type HeadersFunction,
+  type LoaderFunctionArgs,
+  Link,
+  Outlet,
+  useLoaderData,
+  useRouteError,
+} from "react-router";
+import { boundary } from "@shopify/shopify-app-react-router/server";
 import { NavMenu } from "@shopify/app-bridge-react";
 import polarisStyles from "@shopify/polaris/build/esm/styles.css?url";
 
+import { AdminAppProvider } from "../components/AdminAppProvider";
 import { MissingCredentials } from "../components/MissingCredentials";
 import { hasShopifyCredentials } from "../lib/env";
 
@@ -30,7 +36,7 @@ export default function App() {
   }
 
   return (
-    <AppProvider isEmbeddedApp apiKey={apiKey}>
+    <AdminAppProvider apiKey={apiKey}>
       <NavMenu>
         <Link to="/app" rel="home">
           Dashboard
@@ -45,11 +51,11 @@ export default function App() {
         <Link to="/app/billing">Billing</Link>
       </NavMenu>
       <Outlet />
-    </AppProvider>
+    </AdminAppProvider>
   );
 }
 
-// Shopify needs Remix to catch some thrown responses, so that their headers are included in the response.
+// Shopify needs React Router to catch some thrown responses, so that their headers are included in the response.
 export function ErrorBoundary() {
   return boundary.error(useRouteError());
 }

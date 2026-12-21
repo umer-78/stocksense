@@ -1,6 +1,12 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import { Form, useLoaderData, useNavigation } from "@remix-run/react";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  redirect,
+  Form,
+  useLoaderData,
+  useNavigation,
+  data,
+} from "react-router";
 import {
   Badge,
   Banner,
@@ -63,15 +69,15 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 export const action = async ({ request, params }: ActionFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json({ ok: false }, { status: 401 });
+    return data({ ok: false }, { status: 401 });
   }
   if (!canUseFeature(await currentPlan(auth), "poBuilder")) {
-    return json({ ok: false }, { status: 403 });
+    return data({ ok: false }, { status: 403 });
   }
   const shop = auth.session.shop;
   const id = Number(params.id);
   if (!Number.isInteger(id)) {
-    return json({ ok: false }, { status: 400 });
+    return data({ ok: false }, { status: 400 });
   }
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");

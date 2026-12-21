@@ -1,6 +1,12 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  Form,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  data,
+} from "react-router";
 import {
   Banner,
   BlockStack,
@@ -59,7 +65,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export const action = async ({ request }: ActionFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json({ saved: false }, { status: 401 });
+    return data({ saved: false }, { status: 401 });
   }
   const form = await request.formData();
   const current = await getShopSettings(auth.session.shop);
@@ -81,7 +87,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     current,
   );
   await saveShopSettings(auth.session.shop, settings);
-  return json({ saved: true });
+  return { saved: true };
 };
 
 export default function Settings() {

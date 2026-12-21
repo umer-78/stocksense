@@ -1,6 +1,12 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  Form,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  data,
+} from "react-router";
 import { Banner, BlockStack, Box, Button, Card, InlineStack, Layout, List, Page, Text } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { useState } from "react";
@@ -39,19 +45,19 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export const action = async ({ request }: ActionFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json({ key: null as string | null }, { status: 401 });
+    return data({ key: null as string | null }, { status: 401 });
   }
   const plan = await currentPlan(auth);
   await rememberPlan(auth.session.shop, plan);
   if (!canUseFeature(plan, "aiAccess")) {
-    return json({ key: null as string | null }, { status: 403 });
+    return data({ key: null as string | null }, { status: 403 });
   }
   const form = await request.formData();
   if (form.get("intent") === "revoke") {
     await revokeApiKey(auth.session.shop);
-    return json({ key: null as string | null });
+    return { key: null as string | null };
   }
-  return json({ key: await createApiKey(auth.session.shop) });
+  return { key: await createApiKey(auth.session.shop) };
 };
 
 function CodeBlock({ children }: { children: string }) {

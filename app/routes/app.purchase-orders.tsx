@@ -1,6 +1,14 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import { Form, Link, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  redirect,
+  Form,
+  Link,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  data,
+} from "react-router";
 import {
   Badge,
   Banner,
@@ -122,10 +130,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export const action = async ({ request }: ActionFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json({ error: "Not signed in" }, { status: 401 });
+    return data({ error: "Not signed in" }, { status: 401 });
   }
   if (!canUseFeature(await currentPlan(auth), "poBuilder")) {
-    return json({ error: "Purchase orders need the Growth or Pro plan." }, { status: 403 });
+    return data({ error: "Purchase orders need the Growth or Pro plan." }, { status: 403 });
   }
   const shop = auth.session.shop;
   const form = await request.formData();
@@ -137,7 +145,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
   const lines = sanitizeLines(parsed);
   if (lines.length === 0) {
-    return json({ error: "Select at least one variant with a quantity above 0." }, { status: 400 });
+    return data({ error: "Select at least one variant with a quantity above 0." }, { status: 400 });
   }
   const supplierRaw = Number(form.get("supplierId"));
   const note = String(form.get("note") ?? "").trim().slice(0, 1000) || null;

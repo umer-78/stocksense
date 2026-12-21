@@ -1,5 +1,4 @@
-import type { ActionFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
+import type { ActionFunctionArgs } from "react-router";
 import { authenticateWebhook } from "../lib/auth";
 import db from "../db.server";
 
@@ -18,7 +17,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { payload, shop, topic, missingCredentials } = await authenticateWebhook(request);
 
   if (missingCredentials) {
-    return json({ customer: null, orders: [] });
+    return Response.json({ customer: null, orders: [] });
   }
 
   console.log(`[stocksense] ${topic} webhook for ${shop}`);
@@ -33,7 +32,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const customer = (payload?.customer as Record<string, unknown> | undefined) ?? null;
 
-  return json({
+  return Response.json({
     customer,
     // Forelark does not store order data beyond what Shopify already has.
     orders: [],

@@ -1,6 +1,12 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import { Form, useLoaderData, useNavigation } from "@remix-run/react";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  redirect,
+  Form,
+  useLoaderData,
+  useNavigation,
+  data,
+} from "react-router";
 import {
   Badge,
   Banner,
@@ -53,7 +59,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export const action = async ({ request }: ActionFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (auth.missingCredentials || !auth.billing) {
-    return json({ missingCredentials: true });
+    return { missingCredentials: true };
   }
   const form = await request.formData();
   const plan = String(form.get("plan") ?? "");
@@ -72,7 +78,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (plan !== "Growth" && plan !== "Pro") {
-    return json({ error: "Unknown plan" }, { status: 400 });
+    return data({ error: "Unknown plan" }, { status: 400 });
   }
 
   // billing.request throws a redirect to Shopify's confirmation page; the
@@ -84,7 +90,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     isTest,
     returnUrl: `${process.env.SHOPIFY_APP_URL}/app/billing`,
   });
-  return json({});
+  return {};
 };
 
 const PLAN_FEATURES: Record<PlanId, string[]> = {

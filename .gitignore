@@ -28,3 +28,6 @@ pnpm-lock.yaml
 .shopify/*
 .shopify.lock
 
+
+# React Router type generation (created by the dev server)
+/.react-router/

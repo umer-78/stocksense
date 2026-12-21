@@ -1,4 +1,4 @@
-import { json, type LoaderFunctionArgs } from "@remix-run/node";
+import type { LoaderFunctionArgs } from "react-router";
 
 import prisma from "../db.server";
 
@@ -13,12 +13,12 @@ import prisma from "../db.server";
  */
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const checkDb = new URL(request.url).searchParams.get("db") === "1";
-  if (!checkDb) return json({ ok: true, service: "stocksense" });
+  if (!checkDb) return Response.json({ ok: true, service: "stocksense" });
 
   try {
     await prisma.$queryRaw`SELECT 1`;
-    return json({ ok: true, service: "stocksense", db: "ok" });
+    return Response.json({ ok: true, service: "stocksense", db: "ok" });
   } catch {
-    return json({ ok: false, service: "stocksense", db: "error" }, { status: 503 });
+    return Response.json({ ok: false, service: "stocksense", db: "error" }, { status: 503 });
   }
 };

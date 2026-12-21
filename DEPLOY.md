@@ -99,7 +99,7 @@ second `APP_BASE_URL` — one var, no drift.
 
    ```
    npm run setup   # = prisma generate && prisma migrate deploy
-   npm run start   # = remix-serve ./build/server/index.js
+   npm run start   # = react-router-serve ./build/server/index.js
    ```
 
    To run migrations manually (e.g. after a schema change), use Render's
@@ -233,7 +233,7 @@ When you add a page, add it to `docs/sitemap.xml` and bump `lastmod`.
 | `codeql.yml` | GitHub code scanning for JS/TS and workflows; results in **Security → Code scanning** (free on public repos) |
 | `site.yml` | Broken-link check and Lighthouse (speed, accessibility, SEO) for `docs/`; weekly link-rot check |
 | `keepalive.yml` | Pings `/healthz?db=1`, retrying through Render cold starts |
-| `dependabot.yml` | Weekly dependency PRs; skips React, Prisma and Vite majors that Polaris, the Shopify session storage and Remix 2 can't take yet |
+| `dependabot.yml` | Weekly dependency PRs; skips React, Prisma and Vite majors that Polaris, and the Shopify session storage can't take yet |
 
 GitHub Actions minutes are free and unlimited for public repositories.
 

@@ -1,6 +1,10 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import { useFetcher, useLoaderData } from "@remix-run/react";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  useFetcher,
+  useLoaderData,
+  data,
+} from "react-router";
 import {
   Badge,
   Banner,
@@ -115,13 +119,13 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 export const action = async ({ request, params }: ActionFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json({ ok: false }, { status: 401 });
+    return data({ ok: false }, { status: 401 });
   }
   const variantId = params.id ? decodeURIComponent(params.id) : "";
   const form = await request.formData();
   if (form.get("intent") === "reset") {
     await saveVariantOverride(auth.session.shop, variantId, { leadTime: null, safetyStockPct: null, targetDays: null });
-    return json({ ok: true, reset: true });
+    return { ok: true, reset: true };
   }
   const safety = String(form.get("safetyStockPct") ?? "").trim();
   const values = sanitizeOverride({
@@ -130,7 +134,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     targetDays: form.get("targetDays"),
   });
   await saveVariantOverride(auth.session.shop, variantId, values);
-  return json({ ok: true });
+  return { ok: true };
 };
 
 function formatNumber(value: number): string {

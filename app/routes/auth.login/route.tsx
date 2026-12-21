@@ -1,6 +1,12 @@
 import { useState } from "react";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { Form, useActionData, useLoaderData } from "@remix-run/react";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  Form,
+  useActionData,
+  useLoaderData,
+  redirect,
+} from "react-router";
 import {
   AppProvider as PolarisAppProvider,
   Button,
@@ -12,8 +18,6 @@ import {
 } from "@shopify/polaris";
 import polarisTranslations from "@shopify/polaris/locales/en.json";
 import polarisStyles from "@shopify/polaris/build/esm/styles.css?url";
-
-import { redirect } from "@remix-run/node";
 
 import { MARKETING_SITE_URL } from "../../lib/config";
 import { loginErrorMessage } from "./error.server";

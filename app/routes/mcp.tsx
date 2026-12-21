@@ -2,8 +2,7 @@
  * AI-assistant endpoint (Model Context Protocol over HTTP, JSON responses).
  * Authenticated with a per-shop API key created on the "AI assistants" page.
  */
-import type { ActionFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
+import type { ActionFunctionArgs } from "react-router";
 
 import { bearerToken } from "../lib/api-keys";
 import { shopForApiKey } from "../lib/api-keys.server";
@@ -23,7 +22,7 @@ const tooMany = (waitMs: number) =>
   rpcError(-32029, "Too many requests. Try again shortly.", 429, { "Retry-After": String(Math.ceil(waitMs / 1000)) });
 
 const rpcError = (code: number, message: string, status: number, headers: Record<string, string> = {}) =>
-  json({ jsonrpc: "2.0", id: null, error: { code, message } }, { status, headers });
+  Response.json({ jsonrpc: "2.0", id: null, error: { code, message } }, { status, headers });
 
 export const loader = () =>
   new Response("This endpoint accepts MCP requests over POST.", { status: 405, headers: { Allow: "POST" } });
@@ -69,8 +68,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return rpcError(-32600, `Batch too large (at most ${MAX_BATCH} messages)`, 413);
     }
     const responses = (await Promise.all(body.map((message) => handleMcpMessage(message, data)))).filter(Boolean);
-    return responses.length ? json(responses) : new Response(null, { status: 202 });
+    return responses.length ? Response.json(responses) : new Response(null, { status: 202 });
   }
   const response = await handleMcpMessage(body, data);
-  return response ? json(response) : new Response(null, { status: 202 });
+  return response ? Response.json(response) : new Response(null, { status: 202 });
 };

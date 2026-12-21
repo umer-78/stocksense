@@ -13,7 +13,7 @@ COPY package.json package-lock.json* ./
 COPY prisma ./prisma
 
 # --include=dev: NODE_ENV=production would otherwise make npm skip
-# devDependencies, and `remix vite:build` needs vite + @remix-run/dev.
+# devDependencies, and `react-router build` needs vite + @react-router/dev.
 RUN npm ci --include=dev
 
 COPY . .

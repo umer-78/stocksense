@@ -1,6 +1,13 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  redirect,
+  Form,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  data,
+} from "react-router";
 import {
   Banner,
   BlockStack,
@@ -76,11 +83,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export const action = async ({ request }: ActionFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json({ errors: {} as FieldErrors }, { status: 401 });
+    return data({ errors: {} as FieldErrors }, { status: 401 });
   }
   const shop = auth.session.shop;
   if (!canUseFeature(await currentPlan(auth), "poBuilder")) {
-    return json({ errors: {} as FieldErrors }, { status: 403 });
+    return data({ errors: {} as FieldErrors }, { status: 403 });
   }
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
@@ -93,7 +100,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const result = sanitizeSupplier(Object.fromEntries(form));
   if (!result.ok) {
-    return json({ errors: result.errors }, { status: 400 });
+    return data({ errors: result.errors }, { status: 400 });
   }
   if (intent === "update" && Number.isInteger(id)) {
     await updateSupplier(shop, id, result.value);
