@@ -433,7 +433,7 @@ export default function PurchaseOrders() {
                 Saved purchase orders
               </Text>
               <Text as="p" tone="subdued">
-                Units on sent orders count as on the way in every forecast until you mark them received. An order is late once its supplier's lead time has
+                Units on sent orders count as on the way in every forecast until you mark them received. An order is late once its supplier’s lead time has
                 passed since it was sent.
               </Text>
               {lateOrders.length > 0 && (

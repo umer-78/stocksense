@@ -255,7 +255,7 @@ export default function ImportStocky() {
           <Banner tone="success" title={`Applied lead times to ${applyFetcher.data.applied} products`}>
             <Text as="p" variant="bodyMd">
               {applyFetcher.data.matched} SKUs matched your catalog.
-              {applyFetcher.data.keptManual ? ` ${applyFetcher.data.keptManual} kept the lead time you set by hand.` : ""} Each product's page shows where its lead time came from.
+              {applyFetcher.data.keptManual ? ` ${applyFetcher.data.keptManual} kept the lead time you set by hand.` : ""} Each product’s page shows where its lead time came from.
             </Text>
           </Banner>
         )}

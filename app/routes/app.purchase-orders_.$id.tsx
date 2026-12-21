@@ -190,7 +190,7 @@ export default function PurchaseOrderDetail() {
               <BlockStack gap="200">
                 <Text as="p">
                   Expected by {po.expectedAt?.slice(0, 10)} ({po.leadTimeDays}-day lead time after it was sent){po.receivedUnits > 0 ? `; ${po.receivedUnits} of ${po.units} units have arrived` : ""}. Ask the supplier
-                  for a delivery date, or update the supplier's lead time if this is normal for them.
+                  for a delivery date, or update the supplier’s lead time if this is normal for them.
                 </Text>
                 <InlineStack gap="200">
                   <Button url={mailtoUrl(po.supplier?.email ?? null, chase.subject, chase.body)} target="_blank">
