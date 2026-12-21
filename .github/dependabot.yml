@@ -49,6 +49,21 @@ updates:
       # The .eslintrc.cjs config format needs ESLint 8; ESLint 9 uses flat config.
       - dependency-name: 'eslint'
         update-types: ['version-update:semver-major']
+      # @shopify/shopify-app-react-router 4 requires React Router 7 (peer
+      # dependency). Move to 8 together with a Shopify release that supports it.
+      - dependency-name: 'react-router'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@react-router/*'
+        update-types: ['version-update:semver-major']
+      # Newer majors change the lint setup (React Compiler rules in
+      # react-hooks 5+, ESLint 9 flat config in the resolvers); upgrade them
+      # together with ESLint 9.
+      - dependency-name: 'eslint-plugin-react-hooks'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'eslint-import-resolver-typescript'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'eslint-import-resolver-node'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
       # The types follow the Node the app runs on (22: Dockerfile, render.yaml),
       # not the newest Node, so they cannot offer APIs production lacks.
       - dependency-name: '@types/node'
