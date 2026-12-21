@@ -71,18 +71,18 @@ const EMPTY = { sync: null, plan: "free", rows: [], suppliers: [], orders: [] };
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json<PoLoaderData>({ missingCredentials: true, ...EMPTY });
+    return { missingCredentials: true, ...EMPTY } satisfies PoLoaderData;
   }
 
   try {
     const context = await getForecastContext(auth);
     if (!canUseFeature(context.plan, "poBuilder")) {
-      return json<PoLoaderData>({ missingCredentials: false, blocked: true, ...EMPTY, plan: context.plan });
+      return { missingCredentials: false, blocked: true, ...EMPTY, plan: context.plan } satisfies PoLoaderData;
     }
     const [suppliers, orders] = await Promise.all([listSuppliers(context.shop), listPurchaseOrders(context.shop, context.settings.defaultLeadTime)]);
     const snapshot = context.sync.snapshot;
     if (!snapshot) {
-      return json<PoLoaderData>({ missingCredentials: false, ...EMPTY, sync: syncInfo(context.sync), plan: context.plan, suppliers, orders });
+      return { missingCredentials: false, ...EMPTY, sync: syncInfo(context.sync), plan: context.plan, suppliers, orders } satisfies PoLoaderData;
     }
     const [overrides, planning] = await Promise.all([getVariantOverrides(context.shop), getPlanningInputs(context.shop)]);
     const locationId = context.settings.locationId && snapshot.locations.some((l) => l.id === context.settings.locationId) ? context.settings.locationId : null;
@@ -93,7 +93,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       planning,
     });
 
-    return json<PoLoaderData>({
+    return {
       missingCredentials: false,
       sync: syncInfo(context.sync),
       plan: context.plan,
@@ -116,14 +116,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           daysToStockout: Number.isFinite(row.daysToStockout) ? row.daysToStockout : null,
           suggestedOrderQty: row.suggestedOrderQty,
         })),
-    });
+    } satisfies PoLoaderData;
   } catch (error) {
     console.error("[stocksense] PO builder loader failed", error);
-    return json<PoLoaderData>({
+    return {
       missingCredentials: false,
       ...EMPTY,
       error: error instanceof Error ? error.message : "Failed to load variants",
-    });
+    } satisfies PoLoaderData;
   }
 };
 

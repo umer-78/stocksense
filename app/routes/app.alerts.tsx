@@ -18,14 +18,14 @@ interface LoaderData {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json<LoaderData>({ missingCredentials: true, blocked: false, alerts: [] });
+    return { missingCredentials: true, blocked: false, alerts: [] } satisfies LoaderData;
   }
   const plan = await currentPlan(auth);
   await rememberPlan(auth.session.shop, plan);
   if (!canUseFeature(plan, "alerts")) {
-    return json<LoaderData>({ missingCredentials: false, blocked: true, alerts: [] });
+    return { missingCredentials: false, blocked: true, alerts: [] } satisfies LoaderData;
   }
-  return json<LoaderData>({ missingCredentials: false, blocked: false, alerts: await listAlerts(auth.session.shop) });
+  return { missingCredentials: false, blocked: false, alerts: await listAlerts(auth.session.shop) } satisfies LoaderData;
 };
 
 export default function Alerts() {

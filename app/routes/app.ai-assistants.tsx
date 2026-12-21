@@ -32,14 +32,14 @@ function endpoint(): string {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json<LoaderData>({ missingCredentials: true, blocked: false, key: null, endpoint: "" });
+    return { missingCredentials: true, blocked: false, key: null, endpoint: "" } satisfies LoaderData;
   }
   const plan = await currentPlan(auth);
   await rememberPlan(auth.session.shop, plan);
   if (!canUseFeature(plan, "aiAccess")) {
-    return json<LoaderData>({ missingCredentials: false, blocked: true, key: null, endpoint: endpoint() });
+    return { missingCredentials: false, blocked: true, key: null, endpoint: endpoint() } satisfies LoaderData;
   }
-  return json<LoaderData>({ missingCredentials: false, blocked: false, key: await getApiKeyInfo(auth.session.shop), endpoint: endpoint() });
+  return { missingCredentials: false, blocked: false, key: await getApiKeyInfo(auth.session.shop), endpoint: endpoint() } satisfies LoaderData;
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {

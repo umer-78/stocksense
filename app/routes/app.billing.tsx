@@ -36,23 +36,23 @@ interface BillingLoaderData {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (auth.missingCredentials || !auth.billing) {
-    return json<BillingLoaderData>({ missingCredentials: true, plan: "free", subscriptions: [] });
+    return { missingCredentials: true, plan: "free", subscriptions: [] } satisfies BillingLoaderData;
   }
   try {
     const check = await auth.billing.check({ plans: [...PAID_PLAN_NAMES] });
-    return json<BillingLoaderData>({
+    return {
       missingCredentials: false,
       plan: planFromSubscription(check.appSubscriptions[0]?.name, check.appSubscriptions[0]?.status),
       subscriptions: check.appSubscriptions.map((s) => ({ id: s.id, name: s.name, status: s.status })),
-    });
+    } satisfies BillingLoaderData;
   } catch (error) {
     console.error("[stocksense] billing loader failed", error);
-    return json<BillingLoaderData>({
+    return {
       missingCredentials: false,
       error: error instanceof Error ? error.message : "Failed to check billing status",
       plan: "free",
       subscriptions: [],
-    });
+    } satisfies BillingLoaderData;
   }
 };
 

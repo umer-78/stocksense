@@ -43,10 +43,10 @@ interface LoaderData {
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json<LoaderData>({ missingCredentials: true, blocked: false, po: null, shopName: "" });
+    return { missingCredentials: true, blocked: false, po: null, shopName: "" } satisfies LoaderData;
   }
   if (!canUseFeature(await currentPlan(auth), "poBuilder")) {
-    return json<LoaderData>({ missingCredentials: false, blocked: true, po: null, shopName: "" });
+    return { missingCredentials: false, blocked: true, po: null, shopName: "" } satisfies LoaderData;
   }
   const id = Number(params.id);
   const settings = await getShopSettings(auth.session.shop);
@@ -63,7 +63,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   } catch {
     // The domain is a fine fallback for the email signature.
   }
-  return json<LoaderData>({ missingCredentials: false, blocked: false, po, shopName });
+  return { missingCredentials: false, blocked: false, po, shopName } satisfies LoaderData;
 };
 
 export const action = async ({ request, params }: ActionFunctionArgs) => {

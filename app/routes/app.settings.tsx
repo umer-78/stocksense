@@ -44,21 +44,21 @@ interface SettingsLoaderData {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json<SettingsLoaderData>({ missingCredentials: true, settings: DEFAULT_SETTINGS, locations: [], maxLookbackDays: DEFAULT_ORDER_ACCESS_DAYS });
+    return { missingCredentials: true, settings: DEFAULT_SETTINGS, locations: [], maxLookbackDays: DEFAULT_ORDER_ACCESS_DAYS } satisfies SettingsLoaderData;
   }
   const maxLookbackDays = effectiveLookbackDays(365, auth.session.scope);
   try {
     const [settings, locations] = await Promise.all([getShopSettings(auth.session.shop), fetchLocations(auth.admin)]);
-    return json<SettingsLoaderData>({ missingCredentials: false, settings, locations, maxLookbackDays });
+    return { missingCredentials: false, settings, locations, maxLookbackDays } satisfies SettingsLoaderData;
   } catch (error) {
     console.error("[stocksense] settings loader failed", error);
-    return json<SettingsLoaderData>({
+    return {
       missingCredentials: false,
       error: error instanceof Error ? error.message : "Failed to load settings",
       settings: await getShopSettings(auth.session.shop).catch(() => DEFAULT_SETTINGS),
       locations: [],
       maxLookbackDays,
-    });
+    } satisfies SettingsLoaderData;
   }
 };
 

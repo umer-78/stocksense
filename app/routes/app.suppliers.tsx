@@ -56,13 +56,13 @@ const EMPTY: LoaderData = {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json<LoaderData>({ ...EMPTY, missingCredentials: true });
+    return { ...EMPTY, missingCredentials: true } satisfies LoaderData;
   }
   const shop = auth.session.shop;
   const plan = await currentPlan(auth);
   await rememberPlan(shop, plan);
   if (!canUseFeature(plan, "poBuilder")) {
-    return json<LoaderData>({ ...EMPTY, blocked: true });
+    return { ...EMPTY, blocked: true } satisfies LoaderData;
   }
   const url = new URL(request.url);
   const editId = Number(url.searchParams.get("edit"));
@@ -72,12 +72,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     Number.isInteger(editId) && editId > 0 ? getSupplier(shop, editId) : Promise.resolve(null),
   ]);
   const catalogVendors = (snapshot?.variants ?? []).map((v) => v.vendor ?? "");
-  return json<LoaderData>({
+  return {
     ...EMPTY,
     suppliers,
     vendors: uncoveredVendors(catalogVendors, suppliers),
     editing,
-  });
+  } satisfies LoaderData;
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {

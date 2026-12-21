@@ -58,13 +58,13 @@ const MAX_IMPORT_ROWS = 50_000;
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (auth.missingCredentials || !auth.billing) {
-    return json<ImportLoaderData>({ missingCredentials: true });
+    return { missingCredentials: true } satisfies ImportLoaderData;
   }
   try {
     const billingCheck = await auth.billing.check({ plans: [...PAID_PLAN_NAMES] });
     const plan = planFromSubscription(billingCheck.appSubscriptions[0]?.name, billingCheck.appSubscriptions[0]?.status);
     if (!canUseFeature(plan, "stockyImport")) {
-      return json<ImportLoaderData>({ missingCredentials: false, blocked: true });
+      return { missingCredentials: false, blocked: true } satisfies ImportLoaderData;
     }
     const recent = auth.session
       ? await db.stockyImport.findMany({
@@ -82,13 +82,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       }
       return { id: row.id, fileName: row.fileName, rowCount: row.rowCount, createdAt: row.createdAt.toISOString(), leadTimeSkus };
     });
-    return json<ImportLoaderData>({ missingCredentials: false, imports });
+    return { missingCredentials: false, imports } satisfies ImportLoaderData;
   } catch (error) {
     console.error("[stocksense] import loader failed", error);
-    return json<ImportLoaderData>({
+    return {
       missingCredentials: false,
       error: error instanceof Error ? error.message : "Failed to load import page",
-    });
+    } satisfies ImportLoaderData;
   }
 };
 

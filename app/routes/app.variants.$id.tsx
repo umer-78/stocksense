@@ -72,7 +72,7 @@ const EMPTY: Omit<DetailLoaderData, "missingCredentials"> = {
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json<DetailLoaderData>({ missingCredentials: true, ...EMPTY });
+    return { missingCredentials: true, ...EMPTY } satisfies DetailLoaderData;
   }
   const variantId = params.id ? decodeURIComponent(params.id) : "";
   if (!variantId) {
@@ -84,7 +84,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     const snapshot = context.sync.snapshot;
     const base = { ...EMPTY, missingCredentials: false, sync: syncInfo(context.sync), settings: context.settings };
     if (!snapshot) {
-      return json<DetailLoaderData>(base);
+      return base satisfies DetailLoaderData;
     }
     const catalogVariant = snapshot.variants.find((v) => v.variantId === variantId);
     if (!catalogVariant) {
@@ -93,7 +93,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     const baseVariant =
       inventoryAt(catalogVariant, context.settings.locationId) ?? inventoryAt(catalogVariant, null)!;
     const { variant, supplierLeadTime } = withPlanning(baseVariant, await getPlanningInputs(context.shop));
-    return json<DetailLoaderData>({
+    return {
       ...base,
       variant,
       levels: catalogVariant.levels,
@@ -102,17 +102,17 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       allowSeasonal: canUseFeature(context.plan, "seasonality"),
       asOf: snapshot.windowEnd,
       supplierLeadTime,
-    });
+    } satisfies DetailLoaderData;
   } catch (error) {
     if (error instanceof Response) {
       throw error;
     }
     console.error("[stocksense] variant loader failed", error);
-    return json<DetailLoaderData>({
+    return {
       missingCredentials: false,
       ...EMPTY,
       error: error instanceof Error ? error.message : "Failed to load variant",
-    });
+    } satisfies DetailLoaderData;
   }
 };
 

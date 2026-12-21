@@ -85,7 +85,7 @@ function displayTitle(productTitle: string, variantTitle: string): string {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json<DashboardLoaderData>({ missingCredentials: true, ...EMPTY });
+    return { missingCredentials: true, ...EMPTY } satisfies DashboardLoaderData;
   }
 
   const url = new URL(request.url);
@@ -105,7 +105,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       filters: { status, search },
     };
     if (!snapshot) {
-      return json<DashboardLoaderData>(base);
+      return base satisfies DashboardLoaderData;
     }
 
     // ?location=all | <location id>; absent = the location chosen in settings.
@@ -140,7 +140,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }));
     const limitResult = enforcePlanLimit(context.plan, variantCount);
 
-    return json<DashboardLoaderData>({
+    return {
       ...base,
       rows,
       total: filtered.length,
@@ -151,14 +151,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       overLimit: limitResult.overLimit,
       skuCount: variantCount,
       limit: limitResult.limit,
-    });
+    } satisfies DashboardLoaderData;
   } catch (error) {
     console.error("[stocksense] dashboard loader failed", error);
-    return json<DashboardLoaderData>({
+    return {
       missingCredentials: false,
       ...EMPTY,
       error: error instanceof Error ? error.message : "Failed to load inventory from Shopify",
-    });
+    } satisfies DashboardLoaderData;
   }
 };
 
