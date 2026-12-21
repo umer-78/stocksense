@@ -1,6 +1,13 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  redirect,
+  Form,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  data,
+} from "react-router";
 import {
   Banner,
   BlockStack,
@@ -49,13 +56,13 @@ const EMPTY: LoaderData = {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json<LoaderData>({ ...EMPTY, missingCredentials: true });
+    return { ...EMPTY, missingCredentials: true } satisfies LoaderData;
   }
   const shop = auth.session.shop;
   const plan = await currentPlan(auth);
   await rememberPlan(shop, plan);
   if (!canUseFeature(plan, "poBuilder")) {
-    return json<LoaderData>({ ...EMPTY, blocked: true });
+    return { ...EMPTY, blocked: true } satisfies LoaderData;
   }
   const url = new URL(request.url);
   const editId = Number(url.searchParams.get("edit"));
@@ -65,22 +72,22 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     Number.isInteger(editId) && editId > 0 ? getSupplier(shop, editId) : Promise.resolve(null),
   ]);
   const catalogVendors = (snapshot?.variants ?? []).map((v) => v.vendor ?? "");
-  return json<LoaderData>({
+  return {
     ...EMPTY,
     suppliers,
     vendors: uncoveredVendors(catalogVendors, suppliers),
     editing,
-  });
+  } satisfies LoaderData;
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json({ errors: {} as FieldErrors }, { status: 401 });
+    return data({ errors: {} as FieldErrors }, { status: 401 });
   }
   const shop = auth.session.shop;
   if (!canUseFeature(await currentPlan(auth), "poBuilder")) {
-    return json({ errors: {} as FieldErrors }, { status: 403 });
+    return data({ errors: {} as FieldErrors }, { status: 403 });
   }
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
@@ -93,7 +100,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const result = sanitizeSupplier(Object.fromEntries(form));
   if (!result.ok) {
-    return json({ errors: result.errors }, { status: 400 });
+    return data({ errors: result.errors }, { status: 400 });
   }
   if (intent === "update" && Number.isInteger(id)) {
     await updateSupplier(shop, id, result.value);

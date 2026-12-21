@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 
 declare global {
+  // eslint-disable-next-line no-var -- a global declaration has to use var
   var prismaGlobal: PrismaClient;
 }
 

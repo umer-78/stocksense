@@ -1,6 +1,13 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import { Form, useActionData, useFetcher, useLoaderData, useNavigation } from "@remix-run/react";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  Form,
+  useActionData,
+  useFetcher,
+  useLoaderData,
+  useNavigation,
+  data,
+} from "react-router";
 import {
   Banner,
   BlockStack,
@@ -51,13 +58,13 @@ const MAX_IMPORT_ROWS = 50_000;
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (auth.missingCredentials || !auth.billing) {
-    return json<ImportLoaderData>({ missingCredentials: true });
+    return { missingCredentials: true } satisfies ImportLoaderData;
   }
   try {
     const billingCheck = await auth.billing.check({ plans: [...PAID_PLAN_NAMES] });
     const plan = planFromSubscription(billingCheck.appSubscriptions[0]?.name, billingCheck.appSubscriptions[0]?.status);
     if (!canUseFeature(plan, "stockyImport")) {
-      return json<ImportLoaderData>({ missingCredentials: false, blocked: true });
+      return { missingCredentials: false, blocked: true } satisfies ImportLoaderData;
     }
     const recent = auth.session
       ? await db.stockyImport.findMany({
@@ -75,20 +82,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       }
       return { id: row.id, fileName: row.fileName, rowCount: row.rowCount, createdAt: row.createdAt.toISOString(), leadTimeSkus };
     });
-    return json<ImportLoaderData>({ missingCredentials: false, imports });
+    return { missingCredentials: false, imports } satisfies ImportLoaderData;
   } catch (error) {
     console.error("[stocksense] import loader failed", error);
-    return json<ImportLoaderData>({
+    return {
       missingCredentials: false,
       error: error instanceof Error ? error.message : "Failed to load import page",
-    });
+    } satisfies ImportLoaderData;
   }
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (auth.missingCredentials || !auth.session) {
-    return json({ missingCredentials: true });
+    return { missingCredentials: true };
   }
   const form = await request.formData();
   if (form.get("intent") === "apply-lead-times") {
@@ -100,7 +107,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // Server-side guard: reject oversized payloads before parsing so a huge
   // upload cannot OOM the server.
   if (Buffer.byteLength(rawRows, "utf8") > MAX_IMPORT_BYTES) {
-    return json(
+    return data(
       {
         error:
           "The import is larger than 5 MB. Split the export into smaller files and try again.",
@@ -112,10 +119,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   try {
     const rows = JSON.parse(rawRows) as unknown[];
     if (!Array.isArray(rows)) {
-      return json({ error: "Invalid rows payload" }, { status: 400 });
+      return data({ error: "Invalid rows payload" }, { status: 400 });
     }
     if (rows.length > MAX_IMPORT_ROWS) {
-      return json(
+      return data(
         {
           error: `The import has ${rows.length.toLocaleString()} rows, which exceeds the 50,000 row limit. Split the export into smaller files and try again.`,
         },
@@ -130,26 +137,26 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         data: rawRows,
       },
     });
-    return json({ saved: true, rowCount: rows.length, leadTimeSkus: leadTimesBySku(rows).size });
+    return { saved: true, rowCount: rows.length, leadTimeSkus: leadTimesBySku(rows).size };
   } catch (error) {
     console.error("[stocksense] import action failed", error);
-    return json({ error: "Failed to store import" }, { status: 500 });
+    return data({ error: "Failed to store import" }, { status: 500 });
   }
 };
 
 /** Save the import's lead times as per-variant overrides, matched by SKU. */
 async function applyLeadTimes(auth: Awaited<ReturnType<typeof authenticateAdmin>>, importId: number) {
   if (!isAuthed(auth) || !Number.isInteger(importId)) {
-    return json({ error: "Import not found" }, { status: 400 });
+    return data({ error: "Import not found" }, { status: 400 });
   }
   const stored = await db.stockyImport.findFirst({ where: { id: importId, shop: auth.session.shop } });
   if (!stored) {
-    return json({ error: "Import not found" }, { status: 404 });
+    return data({ error: "Import not found" }, { status: 404 });
   }
   const context = await getForecastContext(auth);
   const snapshot = context.sync.snapshot;
   if (!snapshot) {
-    return json({ error: "Your products are still syncing from Shopify. Try again in a minute." }, { status: 409 });
+    return data({ error: "Your products are still syncing from Shopify. Try again in a minute." }, { status: 409 });
   }
   const matches = matchLeadTimes(leadTimesBySku(JSON.parse(stored.data) as unknown[]), snapshot.variants);
   const overrides = await getVariantOverrides(context.shop);
@@ -164,7 +171,7 @@ async function applyLeadTimes(auth: Awaited<ReturnType<typeof authenticateAdmin>
     await saveVariantOverride(context.shop, match.variantId, values, "stocky");
     applied += 1;
   }
-  return json({ applied, keptManual, matched: matches.length });
+  return { applied, keptManual, matched: matches.length };
 }
 
 const PREVIEW_LIMIT = 10;
@@ -248,7 +255,7 @@ export default function ImportStocky() {
           <Banner tone="success" title={`Applied lead times to ${applyFetcher.data.applied} products`}>
             <Text as="p" variant="bodyMd">
               {applyFetcher.data.matched} SKUs matched your catalog.
-              {applyFetcher.data.keptManual ? ` ${applyFetcher.data.keptManual} kept the lead time you set by hand.` : ""} Each product's page shows where its lead time came from.
+              {applyFetcher.data.keptManual ? ` ${applyFetcher.data.keptManual} kept the lead time you set by hand.` : ""} Each product’s page shows where its lead time came from.
             </Text>
           </Banner>
         )}

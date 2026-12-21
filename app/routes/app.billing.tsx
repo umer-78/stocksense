@@ -1,6 +1,12 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import { Form, useLoaderData, useNavigation } from "@remix-run/react";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  redirect,
+  Form,
+  useLoaderData,
+  useNavigation,
+  data,
+} from "react-router";
 import {
   Badge,
   Banner,
@@ -30,30 +36,30 @@ interface BillingLoaderData {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (auth.missingCredentials || !auth.billing) {
-    return json<BillingLoaderData>({ missingCredentials: true, plan: "free", subscriptions: [] });
+    return { missingCredentials: true, plan: "free", subscriptions: [] } satisfies BillingLoaderData;
   }
   try {
     const check = await auth.billing.check({ plans: [...PAID_PLAN_NAMES] });
-    return json<BillingLoaderData>({
+    return {
       missingCredentials: false,
       plan: planFromSubscription(check.appSubscriptions[0]?.name, check.appSubscriptions[0]?.status),
       subscriptions: check.appSubscriptions.map((s) => ({ id: s.id, name: s.name, status: s.status })),
-    });
+    } satisfies BillingLoaderData;
   } catch (error) {
     console.error("[stocksense] billing loader failed", error);
-    return json<BillingLoaderData>({
+    return {
       missingCredentials: false,
       error: error instanceof Error ? error.message : "Failed to check billing status",
       plan: "free",
       subscriptions: [],
-    });
+    } satisfies BillingLoaderData;
   }
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (auth.missingCredentials || !auth.billing) {
-    return json({ missingCredentials: true });
+    return { missingCredentials: true };
   }
   const form = await request.formData();
   const plan = String(form.get("plan") ?? "");
@@ -72,7 +78,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (plan !== "Growth" && plan !== "Pro") {
-    return json({ error: "Unknown plan" }, { status: 400 });
+    return data({ error: "Unknown plan" }, { status: 400 });
   }
 
   // billing.request throws a redirect to Shopify's confirmation page; the
@@ -84,7 +90,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     isTest,
     returnUrl: `${process.env.SHOPIFY_APP_URL}/app/billing`,
   });
-  return json({});
+  return {};
 };
 
 const PLAN_FEATURES: Record<PlanId, string[]> = {

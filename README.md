@@ -72,11 +72,11 @@ Live site: https://umer-78.github.io/stocksense/
 
 ## Architecture
 
-- **Remix** (React Router v7-era Remix 2) — routes in `app/routes/`, lazy
+- **React Router 7** (framework mode) — routes in `app/routes/`, lazy
   Shopify auth helpers in `app/lib/auth.ts`
-- **Shopify App Remix** (`@shopify/shopify-app-remix`) — OAuth, Admin API
+- **Shopify App React Router** (`@shopify/shopify-app-react-router`) — OAuth, Admin API
   GraphQL, billing, webhooks; API version `2026-07`
-- **Polaris** (`@shopify/polaris` v12) — UI components
+- **Polaris** (`@shopify/polaris` v13) — UI components
 - **Prisma + Postgres** (Supabase free tier) — sessions, per-shop settings, Stocky imports,
   suppliers, purchase orders, alerts, API key hashes, privacy event log (`prisma/schema.prisma`)
 - **Forecast engine** (`app/lib/forecast/`) — pure TypeScript, no framework
@@ -109,7 +109,7 @@ of them during `shopify app dev`).
 npm test             # vitest
 npm run typecheck    # tsc --noEmit
 npm run lint         # eslint
-npm run build        # remix vite:build
+npm run build        # react-router build
 ```
 
 Tests cover the forecast engine (velocity, every model, back-test selection,

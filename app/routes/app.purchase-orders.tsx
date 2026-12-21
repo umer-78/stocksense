@@ -1,6 +1,14 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import { Form, Link, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  redirect,
+  Form,
+  Link,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  data,
+} from "react-router";
 import {
   Badge,
   Banner,
@@ -63,18 +71,18 @@ const EMPTY = { sync: null, plan: "free", rows: [], suppliers: [], orders: [] };
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json<PoLoaderData>({ missingCredentials: true, ...EMPTY });
+    return { missingCredentials: true, ...EMPTY } satisfies PoLoaderData;
   }
 
   try {
     const context = await getForecastContext(auth);
     if (!canUseFeature(context.plan, "poBuilder")) {
-      return json<PoLoaderData>({ missingCredentials: false, blocked: true, ...EMPTY, plan: context.plan });
+      return { missingCredentials: false, blocked: true, ...EMPTY, plan: context.plan } satisfies PoLoaderData;
     }
     const [suppliers, orders] = await Promise.all([listSuppliers(context.shop), listPurchaseOrders(context.shop, context.settings.defaultLeadTime)]);
     const snapshot = context.sync.snapshot;
     if (!snapshot) {
-      return json<PoLoaderData>({ missingCredentials: false, ...EMPTY, sync: syncInfo(context.sync), plan: context.plan, suppliers, orders });
+      return { missingCredentials: false, ...EMPTY, sync: syncInfo(context.sync), plan: context.plan, suppliers, orders } satisfies PoLoaderData;
     }
     const [overrides, planning] = await Promise.all([getVariantOverrides(context.shop), getPlanningInputs(context.shop)]);
     const locationId = context.settings.locationId && snapshot.locations.some((l) => l.id === context.settings.locationId) ? context.settings.locationId : null;
@@ -85,7 +93,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       planning,
     });
 
-    return json<PoLoaderData>({
+    return {
       missingCredentials: false,
       sync: syncInfo(context.sync),
       plan: context.plan,
@@ -108,24 +116,24 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           daysToStockout: Number.isFinite(row.daysToStockout) ? row.daysToStockout : null,
           suggestedOrderQty: row.suggestedOrderQty,
         })),
-    });
+    } satisfies PoLoaderData;
   } catch (error) {
     console.error("[stocksense] PO builder loader failed", error);
-    return json<PoLoaderData>({
+    return {
       missingCredentials: false,
       ...EMPTY,
       error: error instanceof Error ? error.message : "Failed to load variants",
-    });
+    } satisfies PoLoaderData;
   }
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json({ error: "Not signed in" }, { status: 401 });
+    return data({ error: "Not signed in" }, { status: 401 });
   }
   if (!canUseFeature(await currentPlan(auth), "poBuilder")) {
-    return json({ error: "Purchase orders need the Growth or Pro plan." }, { status: 403 });
+    return data({ error: "Purchase orders need the Growth or Pro plan." }, { status: 403 });
   }
   const shop = auth.session.shop;
   const form = await request.formData();
@@ -137,7 +145,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
   const lines = sanitizeLines(parsed);
   if (lines.length === 0) {
-    return json({ error: "Select at least one variant with a quantity above 0." }, { status: 400 });
+    return data({ error: "Select at least one variant with a quantity above 0." }, { status: 400 });
   }
   const supplierRaw = Number(form.get("supplierId"));
   const note = String(form.get("note") ?? "").trim().slice(0, 1000) || null;
@@ -425,7 +433,7 @@ export default function PurchaseOrders() {
                 Saved purchase orders
               </Text>
               <Text as="p" tone="subdued">
-                Units on sent orders count as on the way in every forecast until you mark them received. An order is late once its supplier's lead time has
+                Units on sent orders count as on the way in every forecast until you mark them received. An order is late once its supplier’s lead time has
                 passed since it was sent.
               </Text>
               {lateOrders.length > 0 && (

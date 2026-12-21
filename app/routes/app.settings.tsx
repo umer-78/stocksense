@@ -1,6 +1,12 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  Form,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  data,
+} from "react-router";
 import {
   Banner,
   BlockStack,
@@ -38,28 +44,28 @@ interface SettingsLoaderData {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json<SettingsLoaderData>({ missingCredentials: true, settings: DEFAULT_SETTINGS, locations: [], maxLookbackDays: DEFAULT_ORDER_ACCESS_DAYS });
+    return { missingCredentials: true, settings: DEFAULT_SETTINGS, locations: [], maxLookbackDays: DEFAULT_ORDER_ACCESS_DAYS } satisfies SettingsLoaderData;
   }
   const maxLookbackDays = effectiveLookbackDays(365, auth.session.scope);
   try {
     const [settings, locations] = await Promise.all([getShopSettings(auth.session.shop), fetchLocations(auth.admin)]);
-    return json<SettingsLoaderData>({ missingCredentials: false, settings, locations, maxLookbackDays });
+    return { missingCredentials: false, settings, locations, maxLookbackDays } satisfies SettingsLoaderData;
   } catch (error) {
     console.error("[stocksense] settings loader failed", error);
-    return json<SettingsLoaderData>({
+    return {
       missingCredentials: false,
       error: error instanceof Error ? error.message : "Failed to load settings",
       settings: await getShopSettings(auth.session.shop).catch(() => DEFAULT_SETTINGS),
       locations: [],
       maxLookbackDays,
-    });
+    } satisfies SettingsLoaderData;
   }
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json({ saved: false }, { status: 401 });
+    return data({ saved: false }, { status: 401 });
   }
   const form = await request.formData();
   const current = await getShopSettings(auth.session.shop);
@@ -81,7 +87,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     current,
   );
   await saveShopSettings(auth.session.shop, settings);
-  return json({ saved: true });
+  return { saved: true };
 };
 
 export default function Settings() {

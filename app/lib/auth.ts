@@ -6,7 +6,7 @@
  * when credentials exist, so every route can degrade to a friendly
  * "credentials missing" state instead of crashing.
  */
-import type { AdminApiContext } from "@shopify/shopify-app-remix/server";
+import type { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 import type { Session } from "@shopify/shopify-api";
 import { hasShopifyCredentials } from "./env";
 

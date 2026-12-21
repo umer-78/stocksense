@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ActionFunctionArgs } from "@remix-run/node";
+import type { ActionFunctionArgs } from "react-router";
 
 import { action as dataRequestAction } from "../routes/webhooks.customers.data_request";
 import { action as shopRedactAction } from "../routes/webhooks.shop.redact";
@@ -54,7 +54,8 @@ vi.mock("../db.server", () => ({
 const SHOP = "test-shop.myshopify.com";
 
 function args(request: Request): ActionFunctionArgs {
-  return { request, context: {}, params: {} };
+  const url = new URL(request.url);
+  return { request, url, pattern: url.pathname, context: {}, params: {} };
 }
 
 describe("webhooks.customers.data_request", () => {

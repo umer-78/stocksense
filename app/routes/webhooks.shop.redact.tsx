@@ -1,5 +1,4 @@
-import type { ActionFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
+import type { ActionFunctionArgs } from "react-router";
 import { authenticateWebhook } from "../lib/auth";
 import db from "../db.server";
 import { deleteShopData } from "../lib/shop-data.server";
@@ -16,7 +15,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { payload, shop, topic, missingCredentials } = await authenticateWebhook(request);
 
   if (missingCredentials) {
-    return json({});
+    return Response.json({});
   }
 
   console.log(`[stocksense] ${topic} webhook for ${shop}`);
@@ -31,5 +30,5 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   await deleteShopData(shop);
 
-  return json({});
+  return Response.json({});
 };

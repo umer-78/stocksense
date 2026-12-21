@@ -1,6 +1,12 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import { Form, useLoaderData, useNavigation } from "@remix-run/react";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  redirect,
+  Form,
+  useLoaderData,
+  useNavigation,
+  data,
+} from "react-router";
 import {
   Badge,
   Banner,
@@ -37,10 +43,10 @@ interface LoaderData {
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json<LoaderData>({ missingCredentials: true, blocked: false, po: null, shopName: "" });
+    return { missingCredentials: true, blocked: false, po: null, shopName: "" } satisfies LoaderData;
   }
   if (!canUseFeature(await currentPlan(auth), "poBuilder")) {
-    return json<LoaderData>({ missingCredentials: false, blocked: true, po: null, shopName: "" });
+    return { missingCredentials: false, blocked: true, po: null, shopName: "" } satisfies LoaderData;
   }
   const id = Number(params.id);
   const settings = await getShopSettings(auth.session.shop);
@@ -57,21 +63,21 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   } catch {
     // The domain is a fine fallback for the email signature.
   }
-  return json<LoaderData>({ missingCredentials: false, blocked: false, po, shopName });
+  return { missingCredentials: false, blocked: false, po, shopName } satisfies LoaderData;
 };
 
 export const action = async ({ request, params }: ActionFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json({ ok: false }, { status: 401 });
+    return data({ ok: false }, { status: 401 });
   }
   if (!canUseFeature(await currentPlan(auth), "poBuilder")) {
-    return json({ ok: false }, { status: 403 });
+    return data({ ok: false }, { status: 403 });
   }
   const shop = auth.session.shop;
   const id = Number(params.id);
   if (!Number.isInteger(id)) {
-    return json({ ok: false }, { status: 400 });
+    return data({ ok: false }, { status: 400 });
   }
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
@@ -184,7 +190,7 @@ export default function PurchaseOrderDetail() {
               <BlockStack gap="200">
                 <Text as="p">
                   Expected by {po.expectedAt?.slice(0, 10)} ({po.leadTimeDays}-day lead time after it was sent){po.receivedUnits > 0 ? `; ${po.receivedUnits} of ${po.units} units have arrived` : ""}. Ask the supplier
-                  for a delivery date, or update the supplier's lead time if this is normal for them.
+                  for a delivery date, or update the supplier’s lead time if this is normal for them.
                 </Text>
                 <InlineStack gap="200">
                   <Button url={mailtoUrl(po.supplier?.email ?? null, chase.subject, chase.body)} target="_blank">

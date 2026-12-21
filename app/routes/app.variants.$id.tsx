@@ -1,6 +1,10 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import { useFetcher, useLoaderData } from "@remix-run/react";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  useFetcher,
+  useLoaderData,
+  data,
+} from "react-router";
 import {
   Badge,
   Banner,
@@ -68,7 +72,7 @@ const EMPTY: Omit<DetailLoaderData, "missingCredentials"> = {
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json<DetailLoaderData>({ missingCredentials: true, ...EMPTY });
+    return { missingCredentials: true, ...EMPTY } satisfies DetailLoaderData;
   }
   const variantId = params.id ? decodeURIComponent(params.id) : "";
   if (!variantId) {
@@ -80,7 +84,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     const snapshot = context.sync.snapshot;
     const base = { ...EMPTY, missingCredentials: false, sync: syncInfo(context.sync), settings: context.settings };
     if (!snapshot) {
-      return json<DetailLoaderData>(base);
+      return base satisfies DetailLoaderData;
     }
     const catalogVariant = snapshot.variants.find((v) => v.variantId === variantId);
     if (!catalogVariant) {
@@ -89,7 +93,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     const baseVariant =
       inventoryAt(catalogVariant, context.settings.locationId) ?? inventoryAt(catalogVariant, null)!;
     const { variant, supplierLeadTime } = withPlanning(baseVariant, await getPlanningInputs(context.shop));
-    return json<DetailLoaderData>({
+    return {
       ...base,
       variant,
       levels: catalogVariant.levels,
@@ -98,30 +102,30 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       allowSeasonal: canUseFeature(context.plan, "seasonality"),
       asOf: snapshot.windowEnd,
       supplierLeadTime,
-    });
+    } satisfies DetailLoaderData;
   } catch (error) {
     if (error instanceof Response) {
       throw error;
     }
     console.error("[stocksense] variant loader failed", error);
-    return json<DetailLoaderData>({
+    return {
       missingCredentials: false,
       ...EMPTY,
       error: error instanceof Error ? error.message : "Failed to load variant",
-    });
+    } satisfies DetailLoaderData;
   }
 };
 
 export const action = async ({ request, params }: ActionFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json({ ok: false }, { status: 401 });
+    return data({ ok: false }, { status: 401 });
   }
   const variantId = params.id ? decodeURIComponent(params.id) : "";
   const form = await request.formData();
   if (form.get("intent") === "reset") {
     await saveVariantOverride(auth.session.shop, variantId, { leadTime: null, safetyStockPct: null, targetDays: null });
-    return json({ ok: true, reset: true });
+    return { ok: true, reset: true };
   }
   const safety = String(form.get("safetyStockPct") ?? "").trim();
   const values = sanitizeOverride({
@@ -130,7 +134,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     targetDays: form.get("targetDays"),
   });
   await saveVariantOverride(auth.session.shop, variantId, values);
-  return json({ ok: true });
+  return { ok: true };
 };
 
 function formatNumber(value: number): string {

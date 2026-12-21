@@ -1,5 +1,4 @@
-import type { ActionFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
+import type { ActionFunctionArgs } from "react-router";
 import { authenticateWebhook } from "../lib/auth";
 import db from "../db.server";
 
@@ -13,7 +12,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { payload, shop, topic, missingCredentials } = await authenticateWebhook(request);
 
   if (missingCredentials) {
-    return json({});
+    return Response.json({});
   }
 
   console.log(`[stocksense] ${topic} webhook for ${shop}`);
@@ -28,5 +27,5 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   // No customer-scoped data is stored by Forelark, so there is nothing to
   // delete beyond the log entry above.
-  return json({});
+  return Response.json({});
 };

@@ -11,7 +11,7 @@
  */
 import type { CatalogVariant, InventoryLevelInfo } from "./types";
 
-/** Minimal Admin API client surface (the Remix `admin` object satisfies it). */
+/** Minimal Admin API client surface (the `admin` object from authenticate.admin satisfies it). */
 export interface GraphqlClient {
   graphql: (query: string, options?: { variables?: Record<string, unknown>; tries?: number }) => Promise<Response>;
 }

@@ -1,5 +1,4 @@
-import type { ActionFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
+import { type ActionFunctionArgs, redirect } from "react-router";
 
 import { authenticateAdmin } from "../lib/auth";
 import { getForecastContext, isAuthed } from "../lib/context.server";
@@ -8,10 +7,10 @@ import { getForecastContext, isAuthed } from "../lib/context.server";
 export const action = async ({ request }: ActionFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json({ ok: false }, { status: 401 });
+    return Response.json({ ok: false }, { status: 401 });
   }
   await getForecastContext(auth, { force: true });
-  return json({ ok: true });
+  return Response.json({ ok: true });
 };
 
 export const loader = () => redirect("/app");

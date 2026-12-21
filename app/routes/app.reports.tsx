@@ -1,6 +1,4 @@
-import type { LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import { Link, useLoaderData } from "@remix-run/react";
+import { type LoaderFunctionArgs, Link, useLoaderData } from "react-router";
 import { Banner, BlockStack, Box, Button, Card, DataTable, InlineGrid, InlineStack, Layout, Page, Tabs, Text } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { useState, type ReactNode } from "react";
@@ -65,13 +63,13 @@ const EMPTY: Omit<LoaderData, "missingCredentials"> = {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const auth = await authenticateAdmin(request);
   if (!isAuthed(auth)) {
-    return json<LoaderData>({ missingCredentials: true, ...EMPTY });
+    return { missingCredentials: true, ...EMPTY } satisfies LoaderData;
   }
   try {
     const context = await getForecastContext(auth);
     const snapshot = context.sync.snapshot;
     if (!snapshot) {
-      return json<LoaderData>({ missingCredentials: false, ...EMPTY, sync: syncInfo(context.sync) });
+      return { missingCredentials: false, ...EMPTY, sync: syncInfo(context.sync) } satisfies LoaderData;
     }
     const [overrides, planning] = await Promise.all([getVariantOverrides(context.shop), getPlanningInputs(context.shop)]);
     const locationId = context.settings.locationId && snapshot.locations.some((l) => l.id === context.settings.locationId) ? context.settings.locationId : null;
@@ -95,7 +93,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const overstockDays = Math.max(60, targetDays * 3);
     const abc = abcAnalysis(items);
     const windowDays = Math.max(1, Math.round((Date.parse(snapshot.windowEnd) - Date.parse(snapshot.windowStart)) / 86_400_000) + 1);
-    return json<LoaderData>({
+    return {
       missingCredentials: false,
       sync: syncInfo(context.sync),
       windowDays,
@@ -108,10 +106,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       abc: abc.rows,
       dead: deadStock(items),
       over: overstock(items, targetDays, overstockDays),
-    });
+    } satisfies LoaderData;
   } catch (error) {
     console.error("[stocksense] reports loader failed", error);
-    return json<LoaderData>({ missingCredentials: false, ...EMPTY, error: error instanceof Error ? error.message : "Failed to build the reports" });
+    return { missingCredentials: false, ...EMPTY, error: error instanceof Error ? error.message : "Failed to build the reports" } satisfies LoaderData;
   }
 };
 
