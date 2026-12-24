@@ -15,7 +15,7 @@ import {
   Text,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { MissingCredentials } from "../components/MissingCredentials";
 import { SyncStatus } from "../components/SyncStatus";
@@ -29,6 +29,8 @@ import type { SyncInfo } from "../lib/sync-info";
 import type { LocationInfo } from "../lib/shopify/types";
 
 const PER_PAGE = 25;
+/** Wait this long after the last keystroke before searching, so typing doesn't reload the catalog per letter. */
+const SEARCH_DELAY_MS = 300;
 
 interface Row {
   variantId: string;
@@ -124,7 +126,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     });
 
     const filtered = filterRows(allRows, { status, search });
-    const start = (page - 1) * PER_PAGE;
+    // A page past the end (an old link, or fewer matches than before) shows the last page instead of an empty table.
+    const lastPage = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+    const shownPage = Math.min(page, lastPage);
+    const start = (shownPage - 1) * PER_PAGE;
     const rows: Row[] = filtered.slice(start, start + PER_PAGE).map((row) => ({
       variantId: row.variant.variantId,
       sku: row.variant.sku,
@@ -144,7 +149,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       ...base,
       rows,
       total: filtered.length,
-      page,
+      page: shownPage,
       summary: summarize(allRows),
       locations: snapshot.locations,
       locationValue: validLocation ?? "all",
@@ -176,8 +181,9 @@ function formatDays(days: number | null): string {
   return days < 1 ? "<1" : String(Math.round(days));
 }
 
+/** Amounts are in the shop's own currency, which the snapshot doesn't name, so no symbol is shown (as on Reports). */
 function money(value: number): string {
-  return value.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  return value.toLocaleString(undefined, { maximumFractionDigits: 0 });
 }
 
 function SummaryCard({ label, value, tone }: { label: string; value: string; tone?: "critical" | "caution" | "success" }) {
@@ -200,6 +206,14 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [queryValue, setQueryValue] = useState(data.filters.search);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelSearch = useCallback(() => {
+    if (searchTimer.current) {
+      clearTimeout(searchTimer.current);
+      searchTimer.current = null;
+    }
+  }, []);
+  useEffect(() => cancelSearch, [cancelSearch]);
 
   const updateParams = useCallback(
     (patch: Record<string, string>, keepPage = false) => {
@@ -311,9 +325,11 @@ export default function Dashboard() {
               queryPlaceholder="Search SKU or product"
               onQueryChange={(value) => {
                 setQueryValue(value);
-                updateParams({ search: value });
+                cancelSearch();
+                searchTimer.current = setTimeout(() => updateParams({ search: value.trim() }), SEARCH_DELAY_MS);
               }}
               onQueryClear={() => {
+                cancelSearch();
                 setQueryValue("");
                 updateParams({ search: "" });
               }}
@@ -324,6 +340,7 @@ export default function Dashboard() {
                   : []
               }
               onClearAll={() => {
+                cancelSearch();
                 setQueryValue("");
                 updateParams({ status: "", search: "" });
               }}
