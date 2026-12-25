@@ -10,6 +10,7 @@ import {
   poLabel,
   poTotals,
   sanitizeLines,
+  splitBySupplier,
   statusAfterReceiving,
 } from "./purchase-orders";
 
@@ -106,5 +107,26 @@ describe("late orders", () => {
     expect(email.body).toContain("Hello Acme Socks,");
     expect(email.body).toContain("purchase order PO-0007 sent on 2026-10-01. It was due 3 days ago, and 10 of 40 units have arrived so far.");
     expect(followUpEmail({ number: 7, sentAt, units: 40, receivedUnits: 0 }, null, "Trail Co", 1).body).toContain("It was due yesterday.");
+  });
+});
+
+describe("splitBySupplier", () => {
+  const line = (variantId: string, vendor: string) => ({ variantId, sku: "", title: variantId, qty: 1, unitCost: null, vendor });
+  const suppliers = [
+    { id: 7, name: "Zenith Mills", vendor: "Zenith" },
+    { id: 8, name: "Alder Goods", vendor: "alder" },
+    { id: 9, name: "No vendor set", vendor: null },
+  ];
+
+  it("makes one draft per supplier and one per vendor without a supplier", () => {
+    const drafts = splitBySupplier([line("a", "zenith "), line("b", "Alder"), line("c", "Zenith"), line("d", "Unknown Co"), line("e", "")], suppliers);
+    expect(drafts.map((d) => [d.supplierId, d.label, d.lines.map((l) => l.variantId).join("")])).toEqual([
+      [8, "Alder Goods", "b"],
+      [7, "Zenith Mills", "ac"],
+      [null, "No vendor", "e"],
+      [null, "Unknown Co", "d"],
+    ]);
+    // The vendor only picks the supplier; it isn't stored on the order line.
+    expect(drafts[0].lines[0]).not.toHaveProperty("vendor");
   });
 });

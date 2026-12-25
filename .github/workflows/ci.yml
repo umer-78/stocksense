@@ -25,3 +25,5 @@ jobs:
       - run: npm test
       - name: Build (what Render runs on deploy)
         run: npm run build
+      - name: Build the live demo and the home page's 3D shelf
+        run: npm run build:demo && npm run build:site

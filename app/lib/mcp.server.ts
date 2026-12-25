@@ -1,8 +1,10 @@
 /** Shop data for the AI-assistant (MCP) endpoint. Reads only what Forelark already stores. */
 import db from "../db.server";
 import { PLANS, canUseFeature } from "./billing/plans";
-import { buildRows, summarize, type DashboardRow } from "./dashboard";
+import { summarize, type DashboardRow } from "./dashboard";
+import { cachedRows } from "./forecast-cache.server";
 import type { McpData } from "./mcp";
+import { orderByDate } from "./order-plan";
 import { cachedPlan } from "./plan-cache.server";
 import { getPlanningInputs } from "./planning.server";
 import { PO_STATUS_LABEL, isPoStatus, poLabel } from "./purchase-orders";
@@ -29,6 +31,8 @@ function brief(row: DashboardRow) {
     daysUntilStockout: Number.isFinite(row.daysToStockout) ? round(row.daysToStockout) : null,
     leadTimeDays: row.leadTime,
     suggestedOrderQty: row.suggestedOrderQty,
+    orderBy: orderByDate(row.orderInDays, new Date()),
+    salesAtRisk: row.salesAtRisk == null ? null : round(row.salesAtRisk, 2),
     unitCost: row.variant.unitCost,
   };
 }
@@ -46,7 +50,10 @@ async function loadRows(shop: string) {
   }
   const locationId =
     settings.locationId && snapshot.locations.some((l) => l.id === settings.locationId) ? settings.locationId : null;
-  const { rows } = buildRows(snapshot, { ...settings, lookbackDays: snapshot.lookbackDays }, overrides, {
+  const { rows } = cachedRows(shop, {
+    snapshot,
+    settings: { ...settings, lookbackDays: snapshot.lookbackDays },
+    overrides,
     allowSeasonal: canUseFeature(plan, "seasonality"),
     locationId,
     limit: PLANS[plan].skuLimit,
@@ -75,6 +82,7 @@ export function mcpDataForShop(shop: string): McpData {
         healthy: s.ok,
         unitsToOrder: s.unitsToOrder,
         orderValueAtCost: round(s.orderValue, 2),
+        salesAtRisk: round(s.salesAtRisk, 2),
         variantsTracked: all.length,
         location: locationName,
         salesWindow: `${snapshot.windowStart} to ${snapshot.windowEnd}`,

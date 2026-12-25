@@ -76,6 +76,45 @@ export function sanitizeLines(input: unknown): PoLineInput[] {
   return [...byVariant.values()];
 }
 
+/** A supplier as the splitter needs it. */
+export interface SplitSupplier {
+  id: number;
+  name: string;
+  vendor: string | null;
+}
+
+export interface OrderDraft {
+  supplierId: number | null;
+  /** Supplier name, or the vendor when no supplier covers it. */
+  label: string;
+  lines: PoLineInput[];
+}
+
+/**
+ * One draft per supplier: lines are grouped by the supplier that covers their
+ * vendor. Vendors without a supplier still get a draft of their own, so nothing
+ * selected is dropped. Suppliers come first, then the rest, both by name.
+ */
+export function splitBySupplier(lines: Array<PoLineInput & { vendor: string }>, suppliers: SplitSupplier[]): OrderDraft[] {
+  const key = (value: string | null | undefined) => (value ?? "").trim().toLowerCase();
+  const byVendor = new Map<string, SplitSupplier>();
+  for (const supplier of suppliers) {
+    const vendor = key(supplier.vendor);
+    if (vendor && !byVendor.has(vendor)) byVendor.set(vendor, supplier);
+  }
+  const drafts = new Map<string, OrderDraft>();
+  for (const { vendor, ...line } of lines) {
+    const supplier = byVendor.get(key(vendor)) ?? null;
+    const id = supplier ? `s:${supplier.id}` : `v:${key(vendor)}`;
+    const draft = drafts.get(id) ?? { supplierId: supplier?.id ?? null, label: supplier?.name ?? (vendor.trim() || "No vendor"), lines: [] };
+    draft.lines.push(line);
+    drafts.set(id, draft);
+  }
+  return [...drafts.values()].sort(
+    (a, b) => Number(a.supplierId === null) - Number(b.supplierId === null) || a.label.localeCompare(b.label),
+  );
+}
+
 export interface ReceivableLine {
   id: number;
   qty: number;

@@ -176,7 +176,7 @@ export default function Suppliers() {
               ) : (
                 <DataTable
                   columnContentTypes={["text", "text", "text", "numeric", "text"]}
-                  headings={["Supplier", "Shopify vendor", "Email", "Lead time", ""]}
+                  headings={["Supplier", "Shopify vendor", "Email", "Lead time", <Text key="actions" as="span" visuallyHidden>Actions</Text>]}
                   rows={data.suppliers.map((s) => [
                     s.name,
                     s.vendor ?? "—",

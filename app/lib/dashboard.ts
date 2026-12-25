@@ -6,7 +6,8 @@
 import { generateForecast } from "./forecast";
 import type { ForecastResult, SalesRecord } from "./forecast";
 import { resolveSettings, type ForecastSettings, type VariantOverride } from "./settings";
-import { EMPTY_PLANNING, withPlanning, type PlanningInputs } from "./planning";
+import { dueBucket, daysUntilOrder, salesAtRisk } from "./order-plan";
+import { EMPTY_PLANNING, vendorKey, withPlanning, type PlanningInputs } from "./planning";
 import { inventoryForLocation, salesFor } from "./shopify/adapter";
 import type { StoredSnapshot, VariantInventory } from "./shopify/types";
 
@@ -64,6 +65,15 @@ export interface DashboardRow {
   /** True when this variant has its own lead time / safety / cover settings. */
   overridden: boolean;
   modelLabel: string | null;
+  /** The model's back-test, null when history was too short to test. */
+  accuracy: { errorPct: number; baselineErrorPct: number } | null;
+  reorderPoint: number;
+  targetLevel: number;
+  /** Days until the next order should go out (0 = today). */
+  orderInDays: number;
+  /** Sales missed if the order goes out today and stock runs out before it arrives. */
+  unitsAtRisk: number;
+  salesAtRisk: number | null;
   confidence: ForecastResult["confidence"];
   explanation: string[];
   warnings: string[];
@@ -114,6 +124,18 @@ export function buildDashboardRow(
   options: RowOptions,
 ): DashboardRow {
   const { forecast, leadTime, overridden } = forecastVariant(variant, salesHistory, settings, options);
+  const timing = {
+    available: variant.available,
+    incoming: variant.incoming,
+    forecastPerDay: forecast.adjustedVelocity,
+    daysToStockout: forecast.daysToStockout,
+    leadTime,
+    reorderPoint: forecast.reorderPoint,
+    targetLevel: forecast.targetLevel,
+    price: variant.price,
+  };
+  const risk = salesAtRisk(timing);
+  const model = forecast.model;
   return {
     variant,
     velocity: forecast.velocity,
@@ -123,7 +145,16 @@ export function buildDashboardRow(
     status: forecastStatus(forecast, leadTime),
     leadTime,
     overridden,
-    modelLabel: forecast.model?.label ?? null,
+    modelLabel: model?.label ?? null,
+    accuracy:
+      model?.tested && model.errorPct !== null && model.baselineErrorPct !== null
+        ? { errorPct: model.errorPct, baselineErrorPct: model.baselineErrorPct }
+        : null,
+    reorderPoint: forecast.reorderPoint,
+    targetLevel: forecast.targetLevel,
+    orderInDays: daysUntilOrder(timing),
+    unitsAtRisk: risk.units,
+    salesAtRisk: risk.sales,
     confidence: forecast.confidence,
     explanation: forecast.explanation,
     warnings: forecast.warnings,
@@ -167,9 +198,55 @@ export function sortByUrgency(rows: DashboardRow[]): DashboardRow[] {
   });
 }
 
+export const SORT_KEYS = ["title", "available", "forecast", "days", "due", "qty", "risk"] as const;
+export type SortKey = (typeof SORT_KEYS)[number];
+export type SortDirection = "asc" | "desc";
+
+export function isSortKey(value: unknown): value is SortKey {
+  return typeof value === "string" && (SORT_KEYS as readonly string[]).includes(value);
+}
+
+const SORT_VALUE: Record<Exclude<SortKey, "title">, (row: DashboardRow) => number> = {
+  available: (row) => row.variant.available,
+  forecast: (row) => row.forecastPerDay,
+  days: (row) => row.daysToStockout,
+  due: (row) => row.orderInDays,
+  qty: (row) => row.suggestedOrderQty,
+  risk: (row) => row.salesAtRisk ?? 0,
+};
+
+/** Sort by a column. Equal rows keep the urgency order they came in. */
+export function sortRows(rows: DashboardRow[], key: SortKey, direction: SortDirection): DashboardRow[] {
+  const sign = direction === "desc" ? -1 : 1;
+  const compare =
+    key === "title"
+      ? (a: DashboardRow, b: DashboardRow) =>
+          `${a.variant.productTitle} ${a.variant.variantTitle}`.localeCompare(`${b.variant.productTitle} ${b.variant.variantTitle}`)
+      : (a: DashboardRow, b: DashboardRow) => {
+          const x = SORT_VALUE[key](a);
+          const y = SORT_VALUE[key](b);
+          // "No stockout in sight" stays comparable: Infinity - Infinity is NaN.
+          return x === y ? 0 : x < y ? -1 : 1;
+        };
+  return [...rows].sort((a, b) => sign * compare(a, b));
+}
+
+/** Vendors in the catalog, for the vendor filter: one entry per name, whatever its capitals. */
+export function vendorList(rows: DashboardRow[]): string[] {
+  const names = new Map<string, string>();
+  for (const row of rows) {
+    const key = vendorKey(row.variant.vendor);
+    if (key && !names.has(key)) names.set(key, (row.variant.vendor ?? "").trim());
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b));
+}
+
 export interface DashboardFilters {
   status: string;
   search: string;
+  vendor?: string;
+  /** A part of the order plan, e.g. "week" for orders due in the next 7 days. */
+  due?: string;
 }
 
 export function filterRows(
@@ -177,7 +254,14 @@ export function filterRows(
   filters: DashboardFilters,
 ): DashboardRow[] {
   const search = filters.search.trim().toLowerCase();
+  const vendor = vendorKey(filters.vendor);
   return rows.filter((row) => {
+    if (vendor && vendorKey(row.variant.vendor) !== vendor) {
+      return false;
+    }
+    if (filters.due && dueBucket(row.orderInDays) !== filters.due) {
+      return false;
+    }
     if (filters.status && row.status !== filters.status) {
       return false;
     }
@@ -199,14 +283,22 @@ export interface DashboardSummary {
   unitsToOrder: number;
   /** Cost of those units where unit cost is known. */
   orderValue: number;
+  /** Sales missed while products are out of stock, if every order goes out today. */
+  salesAtRisk: number;
+  /** Products those missed sales come from. */
+  productsAtRisk: number;
 }
 
 export function summarize(rows: DashboardRow[]): DashboardSummary {
-  const summary: DashboardSummary = { critical: 0, low: 0, ok: 0, unitsToOrder: 0, orderValue: 0 };
+  const summary: DashboardSummary = { critical: 0, low: 0, ok: 0, unitsToOrder: 0, orderValue: 0, salesAtRisk: 0, productsAtRisk: 0 };
   for (const row of rows) {
     summary[row.status] += 1;
     summary.unitsToOrder += row.suggestedOrderQty;
     summary.orderValue += row.suggestedOrderQty * (row.variant.unitCost ?? 0);
+    if (row.salesAtRisk) {
+      summary.salesAtRisk += row.salesAtRisk;
+      summary.productsAtRisk += 1;
+    }
   }
   return summary;
 }

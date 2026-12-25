@@ -1,0 +1,1 @@
+import{O as o}from"./index-BTOQu8F2.js";import{a as e}from"./auth-payoU2Fy.js";import{g as r}from"./context-CVhJO0yQ.js";const i=async({request:a})=>{const t=await e();return await r(t,{force:!0}),Response.json({ok:!0})},m=()=>o("/app");export{i as action,m as loader};
