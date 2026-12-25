@@ -3,6 +3,8 @@
   "private": true,
   "scripts": {
     "build": "react-router build",
+    "build:demo": "vite build --config vite.demo.config.ts",
+    "build:site": "vite build --config vite.site.config.ts",
     "dev": "shopify app dev",
     "config:link": "shopify app config link",
     "generate": "shopify app generate",
@@ -30,6 +32,7 @@
     "@react-router/serve": "^7.18.8",
     "@shopify/app-bridge-react": "^4.3.1",
     "@shopify/polaris": "^13.9.5",
+    "@shopify/polaris-icons": "^9.3.1",
     "@shopify/shopify-app-react-router": "^4.0.7",
     "@shopify/shopify-app-session-storage-prisma": "^11.0.5",
     "isbot": "^5.2.5",
@@ -46,6 +49,7 @@
     "@types/node": "^22.20.7",
     "@types/react": "^18.2.31",
     "@types/react-dom": "^18.2.14",
+    "@types/three": "^0.186.0",
     "@typescript-eslint/eslint-plugin": "^8.76.0",
     "@typescript-eslint/parser": "^8.76.0",
     "eslint": "^8.42.0",
@@ -57,6 +61,7 @@
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^4.6.2",
     "prettier": "^3.10.2",
+    "three": "^0.186.1",
     "typescript": "^5.2.2",
     "vite": "^6.4.5",
     "vitest": "^5.1.2"

@@ -26,12 +26,14 @@ import { useEffect, useMemo, useState } from "react";
 
 import { MissingCredentials } from "../components/MissingCredentials";
 import { SalesChart } from "../components/SalesChart";
+import { StockProjection } from "../components/StockProjection";
 import { SyncStatus } from "../components/SyncStatus";
 import { authenticateAdmin } from "../lib/auth";
 import { canUseFeature } from "../lib/billing/plans";
 import { getForecastContext, isAuthed, syncInfo } from "../lib/context.server";
 import { forecastStatus, forecastVariant } from "../lib/dashboard";
 import type { SalesRecord } from "../lib/forecast";
+import { daysUntilOrder, salesAtRisk } from "../lib/order-plan";
 import { toDailySeries } from "../lib/forecast";
 import { sanitizeOverride, type ForecastSettings, type VariantOverride } from "../lib/settings";
 import { withPlanning } from "../lib/planning";
@@ -149,6 +151,12 @@ function percent(value: number | null): string {
   return value === null ? "—" : `${Math.round(value * 100)}%`;
 }
 
+function orderHelp(orderIn: number, incoming: number): string | undefined {
+  const when = !Number.isFinite(orderIn) ? null : orderIn === 0 ? "order today" : `order within ${orderIn} ${orderIn === 1 ? "day" : "days"}`;
+  const onTheWay = incoming > 0 ? `${incoming} on the way` : null;
+  return [when, onTheWay].filter(Boolean).join(", ") || undefined;
+}
+
 const CONFIDENCE_TONE = { high: "success", medium: "attention", low: "warning" } as const;
 
 function Stat({ label, value, help }: { label: string; value: string; help?: string }) {
@@ -242,8 +250,22 @@ export default function VariantDetail() {
   }
 
   const { forecast, leadTime: effectiveLeadTime } = result;
+  // The chart starts on the day after the last full day of sales.
+  const todayStart = data.asOf ? Date.parse(`${data.asOf}T00:00:00Z`) + 86_400_000 : 0;
   const variant = data.variant;
   const status = forecastStatus(forecast, effectiveLeadTime);
+  const timing = {
+    available: variant.available,
+    incoming: variant.incoming,
+    forecastPerDay: forecast.adjustedVelocity,
+    daysToStockout: forecast.daysToStockout,
+    leadTime: effectiveLeadTime,
+    reorderPoint: forecast.reorderPoint,
+    targetLevel: forecast.targetLevel,
+    price: variant.price,
+  };
+  const orderIn = daysUntilOrder(timing);
+  const risk = salesAtRisk(timing);
   const title = variant.variantTitle && variant.variantTitle !== "Default Title" ? `${variant.productTitle} — ${variant.variantTitle}` : variant.productTitle;
   const dirty = leadTime !== initial.leadTime || safetyStockPct !== initial.safetyStockPct || targetDays !== initial.targetDays;
 
@@ -270,11 +292,44 @@ export default function VariantDetail() {
               <Stat label="Forecast demand" value={`${formatNumber(forecast.adjustedVelocity)}/day`} help={`last ${settings.lookbackDays} days: ${formatNumber(forecast.velocity)}/day`} />
               <Stat label="Days of stock left" value={Number.isFinite(forecast.daysToStockout) ? formatNumber(forecast.daysToStockout) : "No risk"} help={`${variant.available} available`} />
               <Stat label="Reorder point" value={String(forecast.reorderPoint)} help={`${effectiveLeadTime}-day lead time`} />
-              <Stat label="Suggested order" value={String(forecast.suggestedOrderQty)} help={forecast.incoming > 0 ? `after ${forecast.incoming} incoming` : undefined} />
+              <Stat label="Suggested order" value={String(forecast.suggestedOrderQty)} help={orderHelp(orderIn, forecast.incoming)} />
             </InlineGrid>
-            {chart && (
-              <SalesChart history={chart.history} forecast={forecast.dailyForecast} startDay={chart.start} />
+            {risk.units >= 1 && (
+              <Banner tone="warning">
+                <Text as="p">
+                  Even if you order today, about {Math.round(risk.units)} {Math.round(risk.units) === 1 ? "sale" : "sales"} could be missed before it arrives
+                  {risk.sales ? `, worth ${Math.round(risk.sales).toLocaleString()} at the current price` : ""}. A faster supplier or a partial shipment would cut that.
+                </Text>
+              </Banner>
             )}
+            {forecast.adjustedVelocity > 0 && variant.available > 0 && (
+              <StockProjection
+                available={variant.available}
+                incoming={variant.incoming}
+                dailyForecast={forecast.dailyForecast}
+                forecastPerDay={forecast.adjustedVelocity}
+                leadTime={effectiveLeadTime}
+                orderQty={forecast.suggestedOrderQty}
+                reorderPoint={forecast.reorderPoint}
+                startDay={todayStart}
+              />
+            )}
+            {forecast.suggestedOrderQty > 0 && (
+              <InlineStack>
+                <Button url={`/app/purchase-orders?variants=${variant.variantId.replace(/^gid:\/\/shopify\/ProductVariant\//, "")}`} variant="primary">
+                  {`Order ${forecast.suggestedOrderQty} units`}
+                </Button>
+              </InlineStack>
+            )}
+          </BlockStack>
+        </Card>
+
+        <Card>
+          <BlockStack gap="400">
+            <Text as="h2" variant="headingMd">
+              Sales and forecast
+            </Text>
+            {chart && <SalesChart history={chart.history} forecast={forecast.dailyForecast} startDay={chart.start} />}
             {forecast.model && (
               <Box background="bg-surface-secondary" padding="300" borderRadius="200">
                 <BlockStack gap="100">

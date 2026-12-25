@@ -9,9 +9,19 @@ Admin API, computes sales velocity per variant, projects days-to-stockout, and
 suggests reorder quantities — and explains every recommendation in plain
 English.
 
-[![Forelark landing page with a worked forecast card](docs/images/landing.jpg)](https://umer-78.github.io/stocksense/)
+[![Forelark's home page: a 3D shelf that runs down over 30 days next to the headline](docs/images/landing.jpg)](https://umer-78.github.io/stocksense/)
 
-Live site: https://umer-78.github.io/stocksense/
+**[Try the live demo](https://umer-78.github.io/stocksense/demo/)**: the real app on an
+invented store, running in your browser. No sign-up and no Shopify store needed.
+Website: https://umer-78.github.io/stocksense/
+
+| What to order, and when | Why, in plain sentences |
+| --- | --- |
+| [![Dashboard with sales at risk and an order plan](docs/images/app-dashboard.webp)](https://umer-78.github.io/stocksense/demo/) | [![Product page with projected stock with and without an order](docs/images/app-product.webp)](https://umer-78.github.io/stocksense/demo/) |
+| **One draft per supplier** | **How good the forecast is** |
+| [![Purchase order builder splitting products by supplier](docs/images/app-orders.webp)](https://umer-78.github.io/stocksense/demo/) | [![Forecast accuracy report next to a plain average](docs/images/app-reports.webp)](https://umer-78.github.io/stocksense/demo/) |
+
+<sub>Pictures from the live demo. The store, its products and its sales are invented.</sub>
 
 ## Features
 
@@ -25,18 +35,25 @@ Live site: https://umer-78.github.io/stocksense/
 - **Explainable numbers.** Every recommendation comes with the figures behind
   it: sales, chosen method and its tested accuracy, lead-time demand, safety
   stock, reorder point and order quantity (`app/lib/forecast/forecast.ts`).
-- **Urgency dashboard.** Variants ranked by stockout risk, with a summary of
-  what to reorder and its value at cost, filters for location (one or all
-  combined), status and search.
-- **Variant page.** Sales chart with the forecast, stock by location, and
-  per-product lead time / safety stock / cover overrides that recompute live.
+- **Dashboard.** Variants ranked by stockout risk with 8 weeks of sales in each
+  row, sortable columns, and filters for location, status, vendor and search.
+  Select rows to start a purchase order from them.
+- **Order plan.** The date each product should be ordered by, grouped into
+  today, the next 7, 14 and 30 days with units and cost, plus the sales at risk
+  when a product will run out before a new order could arrive
+  (`app/lib/order-plan.ts`).
+- **Variant page.** Projected stock with and without the suggested order, the
+  sales chart with the forecast, stock by location, and per-product lead time /
+  safety stock / cover overrides that recompute live.
+- **First-run checklist.** Walks a new shop from the first sync to its first
+  sent order, showing only what its plan includes (`app/lib/setup.ts`).
 - **Safety stock two ways.** A percentage of lead-time demand, or sized from
   measured forecast error for a chosen service level.
 - **Suppliers.** One record per supplier (email, lead time, notes), linked to
   Shopify product vendors. A supplier's lead time applies to all its products
   unless a product has its own (`app/lib/suppliers.ts`, `settings.ts`).
-- **Purchase orders.** Build from the reorder list (optionally one supplier's
-  products), save as PO-0001, PO-0002…, send to the supplier (pre-filled email
+- **Purchase orders.** Build from the reorder list (one supplier's products, or a
+  mix that is split into one draft per supplier), save as PO-0001, PO-0002…, send to the supplier (pre-filled email
   or copy), receive in full or per line, cancel or delete drafts, CSV export.
   Open orders count as incoming stock in every forecast
   (`app/lib/purchase-orders.ts`, `planning.ts`).
@@ -47,8 +64,12 @@ Live site: https://umer-78.github.io/stocksense/
 - **Reports.** ABC analysis (the products earning the first 80% of revenue,
   the next 15% and the rest), dead stock (in stock with no sales in the sales
   window, valued at cost) and overstock (more than three times the cover
-  target, with the excess units and their cost), each with a CSV download
-  (`app/lib/reports.ts`, `app/routes/app.reports.tsx`).
+  target, with the excess units and their cost), each with a CSV download, and
+  forecast accuracy: how far off the forecasts were on the store's own last
+  weeks next to a plain average (`app/lib/reports.ts`, `app/routes/app.reports.tsx`).
+- **Fast on large catalogs.** A forecast run is kept in memory until the data or
+  a setting changes, so filters, search and paging don't forecast the whole
+  catalog again (`app/lib/forecast-cache.server.ts`).
 - **Low-stock alerts.** The `inventory_levels/update` webhook re-checks the
   variant; when it turns "Reorder now" Forelark logs an alert (at most once a
   day per variant) and fires the Shopify Flow trigger "Item needs reordering"
@@ -110,7 +131,14 @@ npm test             # vitest
 npm run typecheck    # tsc --noEmit
 npm run lint         # eslint
 npm run build        # react-router build
+npm run build:demo   # the live demo, into docs/demo/
+npm run build:site   # the home page's 3D shelf, into docs/shelf.js
 ```
+
+`docs/demo/` and `docs/shelf.js` are built files that GitHub Pages serves, so run
+the last two and commit the result after changing the app's pages, `demo/` or `site/`.
+The demo is the shipped pages, forecasts and rules; only the modules that talk to
+Shopify and the database are swapped for in-browser ones (`vite.demo.config.ts`).
 
 Tests cover the forecast engine (velocity, every model, back-test selection,
 an accuracy benchmark on a simulated catalog, full forecasts), the bulk-export
@@ -130,8 +158,8 @@ pre-submission checklist, listing text, pricing, screenshots and reviewer instru
 ## Marketing
 
 - **Website:** [`docs/`](docs/) on GitHub Pages —
-  <https://umer-78.github.io/stocksense/>. Landing page, a Stocky replacement
-  guide, a free reorder point calculator, `sitemap.xml` and `robots.txt`.
+  <https://umer-78.github.io/stocksense/>. Landing page, the live demo, a Stocky
+  replacement guide, a free reorder point calculator (one product or a pasted list), `sitemap.xml` and `robots.txt`.
   Checked by `.github/workflows/site.yml` (broken links + Lighthouse).
 - **[marketing/](marketing/)** — App Store listing draft, outreach drafts
   (Shopify Community, Reddit, email, launch announcement), and the revenue math
@@ -143,6 +171,7 @@ Unlisted-first launch planned (installable by direct link, not in App Store
 search), then public review (30–50 day queue). See `.ai/plan.md` for the
 current step and the roadmap (per-variant settings overrides, ShopifyQL sales
 history, multi-instance cache).
+
 ## License
 
 [MIT](LICENSE)

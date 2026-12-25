@@ -31,7 +31,7 @@ export const TOOLS = [
     name: "reorder_list",
     title: "What to reorder",
     description:
-      "Variants that need ordering, most urgent first, with available stock, units on the way, days until stockout, lead time and the suggested order quantity.",
+      "Variants that need ordering, most urgent first, with available stock, units on the way, days until stockout, lead time, the date to order by, sales at risk and the suggested order quantity.",
     inputSchema: {
       type: "object",
       properties: {

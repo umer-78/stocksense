@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { buildDashboardRow, buildRows, classifyStatus, filterRows, forecastStatus, sortByUrgency, summarize, type DashboardRow } from "./dashboard";
+import {
+  buildDashboardRow,
+  buildRows,
+  classifyStatus,
+  filterRows,
+  forecastStatus,
+  sortByUrgency,
+  sortRows,
+  summarize,
+  vendorList,
+  type DashboardRow,
+} from "./dashboard";
 import { DEFAULT_SETTINGS } from "./settings";
 import type { StoredSnapshot, VariantInventory } from "./shopify/types";
 import { dailyHistory } from "./forecast/test-helpers";
@@ -51,6 +62,12 @@ function makeRow(variantId: string, daysToStockout: number, status: "critical" |
     leadTime: 14,
     overridden: false,
     modelLabel: null,
+    accuracy: null,
+    reorderPoint: 17,
+    targetLevel: 33,
+    orderInDays: 0,
+    unitsAtRisk: 0,
+    salesAtRisk: null,
     confidence: "medium",
     explanation: [],
     warnings: [],
@@ -215,5 +232,38 @@ describe("buildRows", () => {
     const { rows, variantCount } = buildRows(snapshot, DEFAULT_SETTINGS, new Map(), { allowSeasonal: false, locationId: null, limit: 1 });
     expect(rows).toHaveLength(1);
     expect(variantCount).toBe(2);
+  });
+});
+
+describe("sorting and filtering by column", () => {
+  const row = (id: string, patch: Partial<DashboardRow>, vendor = "") => {
+    const base = makeRow(id, 10, "ok");
+    return { ...base, ...patch, variant: { ...base.variant, vendor, productTitle: `Product ${id}` } };
+  };
+  const rows = [
+    row("a", { daysToStockout: Number.POSITIVE_INFINITY, orderInDays: Number.POSITIVE_INFINITY, suggestedOrderQty: 0 }, "Alpine"),
+    row("b", { daysToStockout: 3, orderInDays: 0, suggestedOrderQty: 9 }, "alpine "),
+    row("c", { daysToStockout: Number.POSITIVE_INFINITY, orderInDays: 12, suggestedOrderQty: 4 }, "Beacon"),
+  ];
+  const ids = (list: DashboardRow[]) => list.map((r) => r.variant.variantId).join("");
+
+  it("sorts either way and keeps the order of equal rows", () => {
+    expect(ids(sortRows(rows, "days", "asc"))).toBe("bac");
+    expect(ids(sortRows(rows, "qty", "desc"))).toBe("bca");
+    expect(ids(sortRows(rows, "title", "desc"))).toBe("cba");
+    expect(ids(rows)).toBe("abc");
+  });
+
+  it("lists each vendor once and filters by vendor and order date", () => {
+    expect(vendorList(rows)).toEqual(["Alpine", "Beacon"]);
+    expect(ids(filterRows(rows, { status: "", search: "", vendor: "Alpine" }))).toBe("ab");
+    expect(ids(filterRows(rows, { status: "", search: "", due: "fortnight" }))).toBe("c");
+    expect(ids(filterRows(rows, { status: "", search: "", due: "now" }))).toBe("b");
+  });
+
+  it("adds up the sales at risk", () => {
+    const summary = summarize([row("a", { salesAtRisk: 120 }), row("b", { salesAtRisk: 0 }), row("c", { salesAtRisk: null })]);
+    expect(summary.salesAtRisk).toBe(120);
+    expect(summary.productsAtRisk).toBe(1);
   });
 });

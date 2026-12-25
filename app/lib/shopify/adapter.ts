@@ -58,3 +58,22 @@ export function inventoryForLocation(snapshot: StoredSnapshot, locationId: strin
 export function salesFor(snapshot: StoredSnapshot, variantId: string): SalesRecord[] {
   return (snapshot.sales[variantId] ?? []).map(([date, quantity]) => ({ date, quantity }));
 }
+
+/** Units sold in each of the last `weeks` weeks of the snapshot, oldest first. Weeks before the sales window are left out. */
+export function weeklyUnits(snapshot: StoredSnapshot, variantId: string, weeks: number): number[] {
+  const day = 86_400_000;
+  const end = Date.parse(`${snapshot.windowEnd}T00:00:00Z`);
+  const start = Date.parse(`${snapshot.windowStart}T00:00:00Z`);
+  if (!Number.isFinite(end) || !Number.isFinite(start)) {
+    return [];
+  }
+  const count = Math.min(weeks, Math.floor(((end - start) / day + 1) / 7));
+  const totals = new Array<number>(Math.max(0, count)).fill(0);
+  for (const [date, quantity] of snapshot.sales[variantId] ?? []) {
+    const index = count - 1 - Math.floor((end - Date.parse(`${date}T00:00:00Z`)) / day / 7);
+    if (index >= 0 && index < count) {
+      totals[index] += quantity;
+    }
+  }
+  return totals;
+}

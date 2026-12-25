@@ -7,6 +7,8 @@ import {
   useActionData,
   useLoaderData,
   useNavigation,
+  useSearchParams,
+  useSubmit,
   data,
 } from "react-router";
 import {
@@ -32,11 +34,11 @@ import { SyncStatus } from "../components/SyncStatus";
 import { authenticateAdmin } from "../lib/auth";
 import { PLANS, canUseFeature } from "../lib/billing/plans";
 import { currentPlan, getForecastContext, isAuthed, syncInfo } from "../lib/context.server";
-import { buildRows } from "../lib/dashboard";
+import { cachedRows } from "../lib/forecast-cache.server";
 import { vendorKey } from "../lib/planning";
 import { getPlanningInputs } from "../lib/planning.server";
 import { toCsv, type PoLine } from "../lib/purchase-order";
-import { PO_STATUS_LABEL, poLabel, sanitizeLines, type PoStatus } from "../lib/purchase-orders";
+import { PO_STATUS_LABEL, poLabel, sanitizeLines, splitBySupplier, type PoStatus } from "../lib/purchase-orders";
 import { createPurchaseOrder, listPurchaseOrders, type PoSummary } from "../lib/purchase-orders.server";
 import { getVariantOverrides } from "../lib/settings.server";
 import type { SupplierRecord } from "../lib/suppliers";
@@ -86,7 +88,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }
     const [overrides, planning] = await Promise.all([getVariantOverrides(context.shop), getPlanningInputs(context.shop)]);
     const locationId = context.settings.locationId && snapshot.locations.some((l) => l.id === context.settings.locationId) ? context.settings.locationId : null;
-    const { rows } = buildRows(snapshot, context.settings, overrides, {
+    const { rows } = cachedRows(context.shop, {
+      snapshot,
+      settings: context.settings,
+      overrides,
       allowSeasonal: canUseFeature(context.plan, "seasonality"),
       locationId,
       limit: PLANS[context.plan].skuLimit,
@@ -147,8 +152,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (lines.length === 0) {
     return data({ error: "Select at least one variant with a quantity above 0." }, { status: 400 });
   }
-  const supplierRaw = Number(form.get("supplierId"));
   const note = String(form.get("note") ?? "").trim().slice(0, 1000) || null;
+  if (form.get("intent") === "split") {
+    // The vendor of each line decides its supplier; it only picks among this shop's own suppliers.
+    const vendors = new Map(
+      (parsed as Array<{ variantId?: unknown; vendor?: unknown }>).map((line) => [String(line?.variantId ?? ""), String(line?.vendor ?? "").slice(0, 200)]),
+    );
+    const drafts = splitBySupplier(
+      lines.map((line) => ({ ...line, vendor: vendors.get(line.variantId) ?? "" })),
+      await listSuppliers(shop),
+    );
+    for (const draft of drafts) {
+      await createPurchaseOrder(shop, { supplierId: draft.supplierId, note, lines: draft.lines });
+    }
+    return redirect(`/app/purchase-orders?created=${drafts.length}`);
+  }
+  const supplierRaw = Number(form.get("supplierId"));
   const id = await createPurchaseOrder(shop, {
     supplierId: Number.isInteger(supplierRaw) && supplierRaw > 0 ? supplierRaw : null,
     note,
@@ -156,6 +175,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   });
   return redirect(`/app/purchase-orders/${id}`);
 };
+
+const shortId = (variantId: string) => variantId.replace(/^gid:\/\/shopify\/ProductVariant\//, "");
 
 function displayTitle(row: { productTitle: string; variantTitle: string }): string {
   return row.variantTitle && row.variantTitle !== "Default Title" ? `${row.productTitle} — ${row.variantTitle}` : row.productTitle;
@@ -174,7 +195,13 @@ export default function PurchaseOrders() {
   const lateOrders = data.orders.filter((po) => po.overdueDays > 0).sort((a, b) => b.overdueDays - a.overdueDays);
   const actionData = useActionData<{ error?: string }>();
   const navigation = useNavigation();
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const submit = useSubmit();
+  const [searchParams] = useSearchParams();
+  const created = Number(searchParams.get("created")) || 0;
+  // Products picked on the dashboard or a product page arrive as ?variants=1,2,3.
+  const picked = new Set((searchParams.get("variants") ?? "").split(",").filter(Boolean));
+  const pickedRows = data.rows.filter((row) => picked.has(shortId(row.variantId)));
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(pickedRows.map((row) => row.variantId)));
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [copied, setCopied] = useState(false);
   const [supplierId, setSupplierId] = useState("");
@@ -182,13 +209,15 @@ export default function PurchaseOrders() {
   const [note, setNote] = useState("");
 
   const supplier = data.suppliers.find((s) => String(s.id) === supplierId) ?? null;
-  const visibleRows = useMemo(
-    () =>
+  const visibleRows = useMemo(() => {
+    const rows =
       onlySupplier && supplier?.vendor
         ? data.rows.filter((row) => vendorKey(row.vendor) === vendorKey(supplier.vendor))
-        : data.rows,
-    [data.rows, onlySupplier, supplier],
-  );
+        : data.rows;
+    // Products picked on another page come first, so they don't have to be looked for.
+    const ids = new Set((searchParams.get("variants") ?? "").split(",").filter(Boolean));
+    return ids.size === 0 ? rows : [...rows].sort((a, b) => Number(ids.has(shortId(b.variantId))) - Number(ids.has(shortId(a.variantId))));
+  }, [data.rows, onlySupplier, supplier, searchParams]);
 
   const selectedRows = useMemo(
     () =>
@@ -224,14 +253,22 @@ export default function PurchaseOrders() {
   const linesJson = JSON.stringify(
     selectedRows
       .filter((row) => row.qty > 0)
-      .map((row) => ({ variantId: row.variantId, sku: row.sku, title: displayTitle(row), qty: row.qty, unitCost: row.unitCost })),
+      .map((row) => ({ variantId: row.variantId, sku: row.sku, title: displayTitle(row), qty: row.qty, unitCost: row.unitCost, vendor: row.vendor })),
   );
+  const drafts = splitBySupplier(
+    selectedRows.filter((row) => row.qty > 0).map((row) => ({ variantId: row.variantId, sku: row.sku, title: displayTitle(row), qty: row.qty, unitCost: row.unitCost, vendor: row.vendor })),
+    data.suppliers,
+  );
+  const notBelowTarget = picked.size - pickedRows.length;
   const toggle = (variantId: string, checked: boolean) => {
     const next = new Set(selected);
     if (checked) next.add(variantId);
     else next.delete(variantId);
     setSelected(next);
   };
+
+  const saving = navigation.state === "submitting";
+  const saveSplit = () => submit({ intent: "split", lines: linesJson, note }, { method: "post" });
 
   const downloadCsv = () => {
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -278,6 +315,16 @@ export default function PurchaseOrders() {
             <Text as="p">{actionData.error}</Text>
           </Banner>
         )}
+        {created > 0 && (
+          <Banner tone="success" title={`${created} draft ${created === 1 ? "order" : "orders"} saved`}>
+            <Text as="p">Open each one below to check it and send it to the supplier. Nothing has been sent yet.</Text>
+          </Banner>
+        )}
+        {notBelowTarget > 0 && (
+          <Banner tone="info" title={`${notBelowTarget} of your selected ${notBelowTarget === 1 ? "products doesn't" : "products don't"} need an order`}>
+            <Text as="p">Stock on hand and on the way already covers the target, so {notBelowTarget === 1 ? "it isn't" : "they aren't"} in the list.</Text>
+          </Banner>
+        )}
         {data.sync && <SyncStatus info={data.sync} />}
 
         {data.sync?.hasData && (
@@ -322,7 +369,7 @@ export default function PurchaseOrders() {
             ) : (
               <DataTable
                 columnContentTypes={["text", "text", "text", "numeric", "numeric", "numeric", "numeric"]}
-                headings={["", "Product", "Status", "Available", "Days left", "Suggested", "Order qty"]}
+                headings={[<Text key="pick" as="span" visuallyHidden>Select</Text>, "Product", "Status", "Available", "Days left", "Suggested", "Order qty"]}
                 rows={visibleRows.map((row) => [
                   <Checkbox
                     key={`check-${row.variantId}`}
@@ -406,9 +453,26 @@ export default function PurchaseOrders() {
                         maxLength={1000}
                         autoComplete="off"
                       />
+                      {drafts.length > 1 && !supplier && (
+                        <Box background="bg-surface-secondary" padding="300" borderRadius="200">
+                          <BlockStack gap="200">
+                            <Text as="p" fontWeight="semibold">
+                              These products come from {drafts.length} suppliers
+                            </Text>
+                            <Text as="p" tone="subdued">
+                              {drafts.map((draft) => `${draft.label} (${draft.lines.length})`).join(", ")}
+                            </Text>
+                            <InlineStack>
+                              <Button variant="primary" loading={saving && navigation.formData?.get("intent") === "split"} onClick={saveSplit}>
+                                {`Save ${drafts.length} drafts, one per supplier`}
+                              </Button>
+                            </InlineStack>
+                          </BlockStack>
+                        </Box>
+                      )}
                       <InlineStack gap="300" blockAlign="center">
-                        <Button submit variant="primary" loading={navigation.state === "submitting"}>
-                          {supplier ? `Save purchase order for ${supplier.name}` : "Save purchase order"}
+                        <Button submit variant={drafts.length > 1 && !supplier ? undefined : "primary"} loading={saving && navigation.formData?.get("intent") !== "split"}>
+                          {supplier ? `Save purchase order for ${supplier.name}` : "Save as one order"}
                         </Button>
                         <Button onClick={downloadCsv}>Download CSV</Button>
                         <Button onClick={copyCsv}>{copied ? "Copied" : "Copy CSV"}</Button>

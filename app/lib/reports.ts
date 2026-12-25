@@ -136,3 +136,61 @@ export function reportCsv(headers: string[], rows: Array<Array<string | number |
     cells.map((cell) => (cell == null ? "" : typeof cell === "number" ? (Number.isFinite(cell) ? String(cell) : "") : csvCell(cell))).join(",");
   return [headers.map(csvCell).join(","), ...rows.map(line)].join("\n");
 }
+
+export interface AccuracyItem {
+  /** Label of the method in use, e.g. "Exponential smoothing". */
+  method: string | null;
+  /** Back-test errors of weekly totals (0.15 = off by 15%); null when there was too little history to test. */
+  accuracy: { errorPct: number; baselineErrorPct: number } | null;
+  /** Units sold in the window: a miss on a best seller counts for more. */
+  unitsSold: number;
+}
+
+export interface AccuracyGroup {
+  method: string;
+  products: number;
+  error: number;
+  baseline: number;
+}
+
+export interface AccuracyReport {
+  tested: number;
+  /** Products with sales but under 4 weeks of history. */
+  untested: number;
+  error: number;
+  baseline: number;
+  methods: AccuracyGroup[];
+}
+
+/**
+ * How far off the forecasts were in back-tests on the store's own last weeks,
+ * next to a plain average, overall and per method. Weighted by units sold.
+ */
+export function accuracyReport(items: AccuracyItem[]): AccuracyReport {
+  const groups = new Map<string, { products: number; units: number; error: number; baseline: number }>();
+  let untested = 0;
+  for (const item of items) {
+    if (item.unitsSold <= 0) continue;
+    if (!item.accuracy || !item.method) {
+      untested += 1;
+      continue;
+    }
+    const group = groups.get(item.method) ?? { products: 0, units: 0, error: 0, baseline: 0 };
+    group.products += 1;
+    group.units += item.unitsSold;
+    group.error += item.accuracy.errorPct * item.unitsSold;
+    group.baseline += item.accuracy.baselineErrorPct * item.unitsSold;
+    groups.set(item.method, group);
+  }
+  const all = [...groups.values()];
+  const units = all.reduce((sum, g) => sum + g.units, 0);
+  return {
+    tested: all.reduce((sum, g) => sum + g.products, 0),
+    untested,
+    error: units > 0 ? all.reduce((sum, g) => sum + g.error, 0) / units : 0,
+    baseline: units > 0 ? all.reduce((sum, g) => sum + g.baseline, 0) / units : 0,
+    methods: [...groups]
+      .map(([method, g]) => ({ method, products: g.products, error: g.error / g.units, baseline: g.baseline / g.units }))
+      .sort((a, b) => b.products - a.products || a.method.localeCompare(b.method)),
+  };
+}

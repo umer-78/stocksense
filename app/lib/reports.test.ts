@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abcAnalysis, deadStock, overstock, reportCsv, unitsSince, type ReportItem } from "./reports";
+import { abcAnalysis, accuracyReport, deadStock, overstock, reportCsv, unitsSince, type ReportItem } from "./reports";
 
 const item = (over: Partial<ReportItem> & { title: string }): ReportItem => ({
   variantId: `gid://shopify/ProductVariant/${over.title}`,
@@ -84,5 +84,27 @@ describe("helpers", () => {
 
   it("writes CSV that spreadsheets won't run as formulas", () => {
     expect(reportCsv(["SKU", "Units"], [["=HYPERLINK()", 3], ['Say "hi"', null]])).toBe('"SKU","Units"\n"\'=HYPERLINK()",3\n"Say ""hi""",');
+  });
+});
+
+describe("accuracyReport", () => {
+  it("weights by units sold, groups by method and leaves out what was never tested", () => {
+    const report = accuracyReport([
+      { method: "Trend", accuracy: { errorPct: 0.1, baselineErrorPct: 0.3 }, unitsSold: 90 },
+      { method: "Trend", accuracy: { errorPct: 0.2, baselineErrorPct: 0.2 }, unitsSold: 10 },
+      { method: "Average", accuracy: { errorPct: 0.5, baselineErrorPct: 0.5 }, unitsSold: 100 },
+      { method: "Average", accuracy: null, unitsSold: 4 },
+      { method: null, accuracy: null, unitsSold: 0 },
+    ]);
+    expect(report.tested).toBe(3);
+    expect(report.untested).toBe(1);
+    expect(report.error).toBeCloseTo(0.305);
+    expect(report.baseline).toBeCloseTo(0.395);
+    expect(report.methods.map((m) => [m.method, m.products])).toEqual([["Trend", 2], ["Average", 1]]);
+    expect(report.methods[0].error).toBeCloseTo(0.11);
+  });
+
+  it("is empty, not NaN, when nothing sold", () => {
+    expect(accuracyReport([])).toEqual({ tested: 0, untested: 0, error: 0, baseline: 0, methods: [] });
   });
 });

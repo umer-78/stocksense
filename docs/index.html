@@ -64,6 +64,7 @@
         { "@type": "Question", "name": "How much sales history does Forelark need?", "acceptedAnswer": { "@type": "Answer", "text": "It reads up to 60 days of orders by default, which is what Shopify shares with apps unless the store grants access to all orders. With at least 4 weeks of sales it tests its forecasting methods against your own history; with less it uses the simple average and marks the forecast as low confidence." } },
         { "@type": "Question", "name": "Will Forelark change my inventory or place orders?", "acceptedAnswer": { "@type": "Answer", "text": "No. It only reads inventory and order history. A purchase order goes to your supplier only when you press send, from your own email. Marking a purchase order received is recorded in Forelark; your Shopify stock is not changed. Nothing is ordered automatically." } },
         { "@type": "Question", "name": "Does Forelark work with multiple locations?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Forecast all locations combined, or pick a single location on the dashboard or in settings. Sales are counted store-wide." } },
+        { "@type": "Question", "name": "Can I try Forelark without a Shopify store?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The live demo at https://umer-78.github.io/stocksense/demo/ is the real app on an invented shop, running in your browser with no sign-up." } },
         { "@type": "Question", "name": "How much does Forelark cost?", "acceptedAnswer": { "@type": "Answer", "text": "Free for up to 100 variants. Growth is $19 per month for up to 2,000 variants and Pro is $49 per month for unlimited variants. Paid plans include a 14-day free trial and are billed through Shopify, so you can cancel from your Shopify admin at any time." } },
         { "@type": "Question", "name": "What happens to my data if I uninstall Forelark?", "acceptedAnswer": { "@type": "Answer", "text": "Your store's settings, suppliers, purchase orders, alerts and any imported CSV files are deleted. Forelark does not copy your Shopify orders or products into its database and stores no customer data." } }
       ]
@@ -113,7 +114,7 @@
       --accent: #5bbd92;
       --accent-ink: #0c130d;
       --amber: #d78a4a;
-      --crit: #e0756b;
+      --crit: #ee8a80;
       --ok: #8fc06a;
     }
   }
@@ -149,18 +150,88 @@
   .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line-strong); }
   .btn.solid:hover { background: color-mix(in srgb, var(--accent) 86%, #000); }
   .nav .btn { padding: 9px 14px; }
-  @media (max-width: 760px) { .nav a:not(.btn) { display: none; } }
+  .menu { display: none; }
+  @media (max-width: 860px) {
+    .nav > a:not(.btn) { display: none; }
+    .nav { gap: 10px; }
+    .menu { display: block; position: relative; border: 0; padding: 0; }
+    .menu summary { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; }
+    .menu summary::after { content: none !important; }
+    .menu-list { position: absolute; right: -8px; top: 52px; width: min(260px, 80vw); padding: 8px; background: var(--card); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 18px 40px rgb(0 0 0 / 0.16); }
+    .menu-list a { display: block; padding: 12px; border-radius: 8px; font-size: 16px; }
+    .menu-list a:hover, .menu-list a:focus-visible { background: var(--paper-2); }
+  }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 
   /* hero */
   .hero { padding: clamp(46px, 7vw, 86px) 0 40px; border-bottom: 1px solid var(--line); }
   .hero-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 48px; align-items: center; }
   @media (max-width: 880px) { .hero-grid { grid-template-columns: 1fr; gap: 34px; } }
   .eyebrow { font: 600 13px/1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin: 0 0 18px; }
-  .hero h1 { font-size: clamp(38px, 6vw, 60px); font-weight: 600; margin: 0 0 20px; }
+  .hero h1 { font-size: clamp(37px, 5.4vw, 58px); font-weight: 600; margin: 0 0 20px; }
   .hero h1 em { font-style: italic; font-family: var(--read); font-weight: 400; }
   .hero .lead { font-size: 19px; max-width: 34ch; }
   .cta-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
   .note { font-size: 14px; color: var(--muted); margin-top: 14px; }
+
+  /* the 3D shelf (shelf.js). Until it loads, and without WebGL, the picture and the bar tell the story */
+  .shelf { position: relative; background: radial-gradient(120% 90% at 50% 100%, var(--paper-2), var(--card)); border: 1px solid var(--line-strong); border-radius: 16px; overflow: hidden; }
+  .shelf-modes { display: flex; gap: 4px; padding: 10px; border-bottom: 1px solid var(--line); }
+  .shelf-modes button { flex: 1; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-soft); font: 600 14px/1.25 var(--sans); cursor: pointer; }
+  .shelf-modes button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  .shelf-modes button:not([aria-pressed="true"]):hover { background: var(--paper-2); }
+  .shelf-view { position: relative; aspect-ratio: 13 / 10; }
+  .shelf-view img, .shelf-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .shelf-view img { object-fit: contain; transition: opacity 0.4s; }
+  .shelf canvas { opacity: 0; touch-action: pan-y; }
+  .shelf.has-3d.is-ready canvas { opacity: 1; transition: opacity 0.4s; }
+  .shelf.has-3d.is-ready img { opacity: 0; }
+  .shelf-bar { position: absolute; right: 14px; top: 14px; bottom: 14px; width: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .shelf-bar::after { content: ""; position: absolute; inset: auto 0 0; height: calc(var(--stock, 0.7) * 100%); background: var(--accent); border-radius: 4px; transition: height 0.4s; }
+  .shelf-foot { padding: 12px 16px 14px; border-top: 1px solid var(--line); background: var(--card); }
+  .shelf-text { margin: 0; min-height: 3em; font: 500 15.5px/1.5 var(--sans); color: var(--ink); }
+  .shelf.is-out .shelf-text { color: var(--crit); }
+  .shelf-play { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+  .shelf-play button { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--paper); color: var(--ink); cursor: pointer; display: grid; place-items: center; }
+  .shelf-play button svg { width: 16px; height: 16px; fill: currentColor; }
+  .shelf-play [data-state="playing"] .i-play, .shelf-play [data-state="paused"] .i-pause { display: none; }
+  .shelf-play input { flex: 1; min-width: 0; height: 28px; accent-color: var(--accent); }
+  .shelf-play output { min-width: 52px; text-align: right; font: 600 14px/1 var(--sans); font-variant-numeric: tabular-nums; }
+  .shelf-note { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+
+  /* the app itself, in pictures from the live demo */
+  .tour { display: grid; grid-template-columns: 300px 1fr; gap: 28px; margin-top: 34px; align-items: start; }
+  .tour [role="tablist"] { display: grid; gap: 6px; }
+  .tour [role="tab"] { text-align: left; padding: 14px 16px; border: 1px solid transparent; border-left: 3px solid var(--line-strong); border-radius: 4px 10px 10px 4px; background: transparent; color: var(--ink-soft); font: 400 15px/1.5 var(--sans); cursor: pointer; }
+  .tour [role="tab"] b { display: block; font: 600 18px/1.3 var(--serif); color: var(--ink); margin-bottom: 2px; }
+  .tour [role="tab"]:hover { background: var(--card); }
+  .tour [role="tab"][aria-selected="true"] { background: var(--card); border-color: var(--line); border-left-color: var(--accent); }
+  .shot { margin: 0; border: 1px solid var(--line-strong); border-radius: 14px; overflow: hidden; background: #f1f1f1; box-shadow: 0 24px 60px -30px rgb(29 42 33 / 0.45); }
+  .shot img { display: block; width: 100%; height: auto; }
+  .shot + .tour-go { margin: 14px 0 0; }
+  .tour-go a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
+  @media (max-width: 900px) {
+    .tour { grid-template-columns: 1fr; gap: 16px; }
+    .tour [role="tablist"] { display: flex; overflow-x: auto; gap: 8px; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
+    .tour [role="tab"] { flex: none; padding: 11px 16px; border: 1px solid var(--line-strong); border-radius: 999px; }
+    .tour [role="tab"] b { font: 600 15px/1.2 var(--sans); margin: 0; }
+    .tour [role="tab"] span { display: none; }
+    .tour [role="tab"][aria-selected="true"] { background: var(--accent); border-color: var(--accent); }
+    .tour [role="tab"][aria-selected="true"] b { color: var(--accent-ink); }
+  }
+
+  .math { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 48px; align-items: center; }
+  @media (max-width: 880px) { .math { grid-template-columns: 1fr; gap: 28px; } }
+
+  .last { text-align: center; }
+  .last .cta-row { justify-content: center; }
+  .last .section-lead { margin-left: auto; margin-right: auto; }
+
+  /* sections settle in as they arrive; nothing is hidden without script or with reduced motion */
+  @media (prefers-reduced-motion: no-preference) {
+    .js .rise { opacity: 0; transform: translateY(18px); }
+    .js .rise.in { opacity: 1; transform: none; transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  }
 
   /* the worked-example card: the real forecast breakdown the app computes */
   .ex { background: var(--card); border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 0 var(--line); }
@@ -220,8 +291,10 @@
   .price-note { color: var(--muted); font-size: 13.5px; margin-top: 12px; }
   .price-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   @media (max-width: 620px) {
-    .price-scroll table.price { min-width: 540px; }
-    table.price th, table.price td { padding: 12px 13px; }
+    table.price th, table.price td { padding: 11px 7px; font-size: 13.5px; line-height: 1.4; }
+    table.price th:first-child { padding-left: 12px; }
+    table.price thead th { font-size: 15.5px; }
+    table.price thead th .amt { font-size: 12px; }
     .ex-head, .row { flex-wrap: wrap; }
   }
 
@@ -259,11 +332,23 @@
       Forelark
     </a>
     <nav class="nav" aria-label="Main">
+      <a href="#app">The app</a>
       <a href="#how">How it works</a>
       <a href="#pricing">Pricing</a>
       <a href="#faq">FAQ</a>
       <a href="stocky-replacement.html">Stocky guide</a>
-      <a class="btn solid" href="mailto:umerhashmi987@gmail.com?subject=Forelark%20early%20access">Get early access</a>
+      <a class="btn solid" href="demo/">Open the demo</a>
+      <details class="menu" name="menu">
+        <summary aria-label="Menu"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></summary>
+        <div class="menu-list">
+          <a href="#app">The app</a>
+          <a href="#how">How it works</a>
+          <a href="#pricing">Pricing</a>
+          <a href="#faq">FAQ</a>
+          <a href="stocky-replacement.html">Stocky guide</a>
+          <a href="reorder-point-calculator.html">Reorder calculator</a>
+        </div>
+      </details>
     </nav>
   </div>
 </header>
@@ -276,10 +361,61 @@
       <h1>Reorder before you run out, with the <em>math shown</em> for every number.</h1>
       <p class="lead">Stocky shut down in August 2026. Forelark reads your real sales history, projects when each variant runs out, and tells you how much to reorder, explaining every figure in a sentence.</p>
       <div class="cta-row">
-        <a class="btn solid" href="mailto:umerhashmi987@gmail.com?subject=Forelark%20early%20access">Get early access</a>
-        <a class="btn ghost" href="#how">See how the math works</a>
+        <a class="btn solid" href="demo/">Try it on a sample store</a>
+        <a class="btn ghost" href="mailto:umerhashmi987@gmail.com?subject=Forelark%20early%20access">Get early access</a>
       </div>
-      <p class="note">Reads your inventory, never writes to it. Stores no customer data.</p>
+      <p class="note">The demo runs in your browser: no sign-up, nothing to install.</p>
+    </div>
+    <div class="shelf" id="shelf" role="group" aria-label="One product over 30 days">
+      <div class="shelf-modes">
+        <button type="button" data-mode="forelark" aria-pressed="true">Order when Forelark says</button>
+        <button type="button" data-mode="eye" aria-pressed="false">Order when it looks low</button>
+      </div>
+      <div class="shelf-view">
+        <img src="images/shelf.webp" width="1040" height="800" alt="" fetchpriority="high">
+        <canvas aria-hidden="true"></canvas>
+        <span class="shelf-bar" aria-hidden="true"></span>
+      </div>
+      <div class="shelf-foot">
+        <p class="shelf-text" data-shelf="text">34 on the shelf, about 2 sold a day, a 10-day wait for new stock.</p>
+        <div class="shelf-play">
+          <button type="button" data-shelf="play" data-state="paused" aria-label="Play the 30 days"><svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg><svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg></button>
+          <input type="range" min="0" max="30" step="1" value="0" data-shelf="day" aria-label="Day">
+          <output data-shelf="label">Day 0</output>
+        </div>
+        <p class="shelf-note">An example with made-up sales. The orange line is the reorder point.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section id="app">
+  <div class="wrap">
+    <p class="kicker">The app</p>
+    <h2>Open it, and the order list is already there</h2>
+    <p class="section-lead">These are the app's own pages on an invented outdoor shop. You can click through every one of them in the demo.</p>
+    <div class="tour">
+      <div role="tablist" aria-label="Pages of the app" aria-orientation="vertical">
+        <button type="button" role="tab" id="t-dashboard" aria-controls="tour-panel" aria-selected="true" data-img="app-dashboard" data-url="demo/" data-alt="Dashboard: 11 products to reorder now, sales at risk, and an order plan for the next 30 days"><b>What to order, and when</b><span>Every product with its order-by date, the units to buy and the sales at risk if you wait.</span></button>
+        <button type="button" role="tab" id="t-product" aria-controls="tour-panel" aria-selected="false" tabindex="-1" data-img="app-product" data-url="demo/#/app/variants/gid%3A%2F%2Fshopify%2FProductVariant%2F1010" data-alt="Product page: projected stock with and without an order, and the reasons behind each number"><b>Why, in plain sentences</b><span>Stock over the coming weeks with and without an order, and the reason behind each number.</span></button>
+        <button type="button" role="tab" id="t-orders" aria-controls="tour-panel" aria-selected="false" tabindex="-1" data-img="app-orders" data-url="demo/#/app/purchase-orders" data-alt="Purchase orders: products picked from several suppliers, ready to be saved as one draft each"><b>One order per supplier</b><span>Pick products and Forelark sorts them into a draft for each supplier, ready to send.</span></button>
+        <button type="button" role="tab" id="t-reports" aria-controls="tour-panel" aria-selected="false" tabindex="-1" data-img="app-reports" data-url="demo/#/app/reports" data-alt="Reports: how far off the forecasts were, next to a plain average"><b>How good the forecast is</b><span>Tested on your own past weeks, next to a plain average. Plus best sellers, dead stock and overstock.</span></button>
+      </div>
+      <div role="tabpanel" id="tour-panel" aria-labelledby="t-dashboard">
+        <figure class="shot"><picture><source media="(max-width: 600px)" srcset="images/app-dashboard-phone.webp" width="780" height="1300"><img src="images/app-dashboard.webp" width="1240" height="830" alt="Dashboard: 11 products to reorder now, sales at risk, and an order plan for the next 30 days" loading="lazy" decoding="async"></picture></figure>
+        <p class="tour-go"><a href="demo/">Open this page in the demo</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="math">
+  <div class="wrap math">
+    <div>
+      <p class="kicker">The math</p>
+      <h2>Every number can be checked by hand</h2>
+      <p class="section-lead">A forecast you can't question is hard to spend money on. Each suggestion comes with the sums behind it, so you can agree, or change the lead time and see what moves.</p>
+      <p class="lead">Want to run your own numbers? The <a href="reorder-point-calculator.html">free calculator</a> uses the same arithmetic.</p>
     </div>
     <div class="ex" role="figure" aria-label="A worked forecast for one variant, as the app shows it">
       <div class="ex-head">
@@ -299,10 +435,10 @@
         <label><span>Supplier lead time <output id="ex-lt-out" for="ex-lt">14 days</output></span><input id="ex-lt" type="range" min="7" max="30" step="1" value="14"></label>
         <label><span>Safety stock <output id="ex-ss-out" for="ex-ss">20%</output></span><input id="ex-ss" type="range" min="10" max="40" step="5" value="20"></label>
       </div>
-      <div class="ex-foot">Move the sliders and the card recomputes, as the app does. Every value on this card is derived from your data. Nothing is a black box, and thin-data forecasts are flagged honestly.</div>
+      <div class="ex-foot">Move the sliders and the card recomputes, as the app does. Products with too little history are marked low confidence.</div>
     </div>
   </div>
-</div>
+</section>
 
 <section id="how">
   <div class="wrap">
@@ -328,11 +464,13 @@
         <ul class="list">
           <li>Picks the most accurate forecasting method for each product by testing it on your sales</li>
           <li>Days to stockout, reorder point and order quantity, each explained</li>
+          <li>The date to order each product by, and the sales at risk if it's already late</li>
           <li>All locations combined, or one location</li>
           <li>An urgency dashboard ranked critical, low, or healthy</li>
           <li>Live recompute when you change lead time or safety stock</li>
           <li>Suppliers with their own lead times</li>
-          <li>Purchase orders you save, send to the supplier, receive and export as CSV</li>
+          <li>Purchase orders, one draft per supplier, that you send, receive and export as CSV</li>
+          <li>A report of how accurate its forecasts were on your own sales</li>
           <li>Low-stock alerts, with a Shopify Flow trigger for email, Slack or tags</li>
           <li>Answers in your AI assistant about your stock (Pro)</li>
           <li>Import of Stocky's variant and purchase-order CSV exports</li>
@@ -357,7 +495,7 @@
     <p class="kicker">Pricing</p>
     <h2>Priced by how many variants you track</h2>
     <p class="section-lead">Billed through Shopify, cancel from your admin at any time. Paid plans include a 14-day free trial.</p>
-    <div class="price-scroll">
+    <div class="price-scroll" tabindex="0" role="region" aria-label="Plans compared">
     <table class="price">
       <thead>
         <tr>
@@ -418,8 +556,20 @@
       <details><summary>How does billing work, and can I cancel?</summary><p>The Free plan covers up to 100 variants with no charge. Growth ($19/month, up to 2,000 variants) and Pro ($49/month, unlimited) include a 14-day free trial. All charges go through your Shopify bill, and you cancel from your Shopify admin like any other app.</p></details>
       <details><summary>What happens to my data if I uninstall?</summary><p>Your store's settings, suppliers, purchase orders, alerts and any imported CSV files are deleted. Forelark does not copy your Shopify orders or products into its database; it fetches them from Shopify when needed. See the <a href="privacy-policy.html">privacy policy</a>.</p></details>
       <details><summary>What about customer data and GDPR?</summary><p>The app stores no customer data. It implements Shopify's three mandated privacy webhooks for data requests, customer redaction and shop redaction.</p></details>
+      <details><summary>Can I try it without a Shopify store?</summary><p>Yes. The <a href="demo/">live demo</a> is the real app on an invented outdoor shop, running in your browser. You can change settings, build purchase orders and switch plans; nothing is sent anywhere, and "Start over" puts it back.</p></details>
       <details><summary>When can I install it?</summary><p>Forelark is in early access while it goes through Shopify App Store review. <a href="mailto:umerhashmi987@gmail.com?subject=Forelark%20early%20access">Email for early access</a> and you will hear as soon as it can be installed on your store.</p></details>
       <details><summary>Can I self-host it?</summary><p>Yes. Forelark is open source. The repository includes a Dockerfile, deploy configuration for common hosts, and a deploy guide. See <a href="https://github.com/umer-78/stocksense">the source on GitHub</a>.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="last">
+  <div class="wrap">
+    <h2>See what it would tell you to order</h2>
+    <p class="section-lead">Ten seconds to open, no sign-up. If it looks right for your store, ask for early access.</p>
+    <div class="cta-row">
+      <a class="btn solid" href="demo/">Try it on a sample store</a>
+      <a class="btn ghost" href="mailto:umerhashmi987@gmail.com?subject=Forelark%20early%20access">Get early access</a>
     </div>
   </div>
 </section>
@@ -427,6 +577,7 @@
 
 <footer>
   <div class="wrap foot">
+    <a href="demo/">Live demo</a>
     <a href="stocky-replacement.html">Stocky replacement guide</a>
     <a href="reorder-point-calculator.html">Reorder point calculator</a>
     <a href="https://github.com/umer-78/stocksense">Source on GitHub</a>
@@ -437,5 +588,6 @@
   </div>
 </footer>
 <script src="sku-card.js" defer></script>
+<script src="home.js" defer></script>
 </body>
 </html>

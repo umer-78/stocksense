@@ -13,24 +13,37 @@ import {
   Page,
   Select,
   Text,
+  Tooltip,
+  useBreakpoints,
+  useIndexResourceState,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { MissingCredentials } from "../components/MissingCredentials";
+import { OrderPlanCard } from "../components/OrderPlanCard";
+import { SetupGuide } from "../components/SetupGuide";
+import { Sparkline } from "../components/Sparkline";
 import { SyncStatus } from "../components/SyncStatus";
 import { authenticateAdmin } from "../lib/auth";
 import { canUseFeature, enforcePlanLimit } from "../lib/billing/plans";
 import { getForecastContext, isAuthed, syncInfo } from "../lib/context.server";
-import { buildRows, filterRows, summarize, type DashboardSummary } from "../lib/dashboard";
+import { filterRows, isSortKey, sortRows, summarize, vendorList, type DashboardSummary, type SortDirection, type SortKey } from "../lib/dashboard";
+import { cachedRows } from "../lib/forecast-cache.server";
+import { DUE_BUCKETS, DUE_LABEL, isDueBucket, orderByDate, orderPlan, type PlanBucket } from "../lib/order-plan";
 import { getPlanningInputs } from "../lib/planning.server";
 import { getVariantOverrides } from "../lib/settings.server";
+import { setupSteps, type SetupStep } from "../lib/setup";
+import { getSetupProgress } from "../lib/setup.server";
+import { weeklyUnits } from "../lib/shopify/adapter";
 import type { SyncInfo } from "../lib/sync-info";
 import type { LocationInfo } from "../lib/shopify/types";
 
 const PER_PAGE = 25;
 /** Wait this long after the last keystroke before searching, so typing doesn't reload the catalog per letter. */
 const SEARCH_DELAY_MS = 300;
+/** Weeks in the small sales chart of each row. */
+const SPARK_WEEKS = 8;
 
 interface Row {
   variantId: string;
@@ -44,6 +57,12 @@ interface Row {
   suggestedOrderQty: number;
   overridden: boolean;
   modelLabel: string | null;
+  /** Date the next order should go out; null when nothing is due. */
+  orderBy: string | null;
+  orderInDays: number | null;
+  salesAtRisk: number | null;
+  /** Units sold per week, oldest first. */
+  weekly: number[];
 }
 
 interface DashboardLoaderData {
@@ -61,7 +80,11 @@ interface DashboardLoaderData {
   skuCount: number;
   limit: number | null;
   lookbackCapped: boolean;
-  filters: { status: string; search: string };
+  filters: { status: string; search: string; vendor: string; due: string };
+  sort: { key: SortKey; direction: SortDirection } | null;
+  vendors: string[];
+  orderPlan: PlanBucket[];
+  setup: SetupStep[];
 }
 
 const EMPTY: Omit<DashboardLoaderData, "missingCredentials"> = {
@@ -77,7 +100,11 @@ const EMPTY: Omit<DashboardLoaderData, "missingCredentials"> = {
   skuCount: 0,
   limit: null,
   lookbackCapped: false,
-  filters: { status: "", search: "" },
+  filters: { status: "", search: "", vendor: "", due: "" },
+  sort: null,
+  vendors: [],
+  orderPlan: [],
+  setup: [],
 };
 
 function displayTitle(productTitle: string, variantTitle: string): string {
@@ -94,6 +121,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const page = Math.max(1, Number(url.searchParams.get("page") ?? "1") || 1);
   const status = url.searchParams.get("status") ?? "";
   const search = url.searchParams.get("search") ?? "";
+  const vendor = url.searchParams.get("vendor") ?? "";
+  const dueParam = url.searchParams.get("due");
+  const due = isDueBucket(dueParam) ? dueParam : "";
+  const sortParam = url.searchParams.get("sort");
+  const sort = isSortKey(sortParam)
+    ? { key: sortParam, direction: url.searchParams.get("dir") === "desc" ? ("desc" as const) : ("asc" as const) }
+    : null;
 
   try {
     const context = await getForecastContext(auth);
@@ -104,10 +138,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       sync: syncInfo(context.sync),
       plan: context.plan,
       lookbackCapped: context.lookbackCapped,
-      filters: { status, search },
+      filters: { status, search, vendor, due },
+      sort,
     };
+    const progress = await getSetupProgress(context.shop);
+    const setup = setupSteps(progress, { hasData: snapshot !== null, purchaseOrders: canUseFeature(context.plan, "poBuilder") });
     if (!snapshot) {
-      return base satisfies DashboardLoaderData;
+      return { ...base, setup } satisfies DashboardLoaderData;
     }
 
     // ?location=all | <location id>; absent = the location chosen in settings.
@@ -118,14 +155,19 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
     const allowedCount = enforcePlanLimit(context.plan, snapshot.variants.length);
     const [overrides, planning] = await Promise.all([getVariantOverrides(context.shop), getPlanningInputs(context.shop)]);
-    const { rows: allRows, variantCount } = buildRows(snapshot, context.settings, overrides, {
+    const { rows: allRows, variantCount } = cachedRows(context.shop, {
+      snapshot,
+      settings: context.settings,
+      overrides,
       allowSeasonal: canUseFeature(context.plan, "seasonality"),
       locationId: validLocation,
       limit: allowedCount.limit,
       planning,
     });
 
-    const filtered = filterRows(allRows, { status, search });
+    const matching = filterRows(allRows, { status, search, vendor, due });
+    const filtered = sort ? sortRows(matching, sort.key, sort.direction) : matching;
+    const today = new Date();
     // A page past the end (an old link, or fewer matches than before) shows the last page instead of an empty table.
     const lastPage = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
     const shownPage = Math.min(page, lastPage);
@@ -142,6 +184,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       suggestedOrderQty: row.suggestedOrderQty,
       overridden: row.overridden,
       modelLabel: row.modelLabel,
+      orderBy: orderByDate(row.orderInDays, today),
+      orderInDays: Number.isFinite(row.orderInDays) ? row.orderInDays : null,
+      salesAtRisk: row.salesAtRisk,
+      weekly: weeklyUnits(snapshot, row.variant.variantId, SPARK_WEEKS),
     }));
     const limitResult = enforcePlanLimit(context.plan, variantCount);
 
@@ -151,6 +197,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       total: filtered.length,
       page: shownPage,
       summary: summarize(allRows),
+      vendors: vendorList(allRows),
+      orderPlan: orderPlan(allRows.map((row) => ({ ...row, unitCost: row.variant.unitCost }))),
+      setup,
       locations: snapshot.locations,
       locationValue: validLocation ?? "all",
       overLimit: limitResult.overLimit,
@@ -178,6 +227,9 @@ function formatDays(days: number | null): string {
   if (days === null) {
     return "—";
   }
+  if (days === 0) {
+    return "Out";
+  }
   return days < 1 ? "<1" : String(Math.round(days));
 }
 
@@ -186,7 +238,29 @@ function money(value: number): string {
   return value.toLocaleString(undefined, { maximumFractionDigits: 0 });
 }
 
-function SummaryCard({ label, value, tone }: { label: string; value: string; tone?: "critical" | "caution" | "success" }) {
+/** "today", or a short date such as "Jan 4". Order dates are calendar days, so they are read as UTC. */
+function formatOrderBy(row: Row): string {
+  if (row.orderBy === null || row.orderInDays === null) {
+    return "—";
+  }
+  if (row.orderInDays === 0) {
+    return "Today";
+  }
+  return new Date(`${row.orderBy}T00:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+/** Red: it runs out before a new order can arrive. Amber: ordering on the date shown is still in time. */
+function StatusBadge({ row }: { row: Row }) {
+  const label = row.status === "low" && row.orderInDays === 0 ? "Order today" : STATUS_LABEL[row.status];
+  const badge = <Badge tone={STATUS_TONE[row.status]}>{label}</Badge>;
+  return row.salesAtRisk ? (
+    <Tooltip content={`Even if you order today, about ${money(row.salesAtRisk)} in sales is at risk before it arrives.`}>{badge}</Tooltip>
+  ) : (
+    badge
+  );
+}
+
+function SummaryCard({ label, value, help, tone }: { label: string; value: string; help: string; tone?: "critical" | "caution" | "success" }) {
   return (
     <Card>
       <BlockStack gap="100">
@@ -196,10 +270,19 @@ function SummaryCard({ label, value, tone }: { label: string; value: string; ton
         <Text as="p" variant="headingLg" tone={tone}>
           {value}
         </Text>
+        <Text as="p" variant="bodySm" tone="subdued">
+          {help}
+        </Text>
       </BlockStack>
     </Card>
   );
 }
+
+/** Table columns that can be sorted, by position. Null columns can't. */
+const COLUMN_SORT: Array<SortKey | null> = ["title", null, "available", "forecast", "days", "due", null, "qty"];
+
+/** The numeric part of a variant's Shopify id, short enough for a link. */
+const shortId = (variantId: string) => variantId.replace(/^gid:\/\/shopify\/ProductVariant\//, "");
 
 export default function Dashboard() {
   const data = useLoaderData<DashboardLoaderData>();
@@ -253,14 +336,53 @@ export default function Dashboard() {
           />
         ),
       },
+      {
+        key: "due",
+        label: "Order plan",
+        filter: (
+          <Select
+            label="Order plan"
+            labelHidden
+            value={data.filters.due}
+            onChange={(value) => updateParams({ due: value })}
+            options={[{ label: "Any date", value: "" }, ...DUE_BUCKETS.map((bucket) => ({ label: DUE_LABEL[bucket], value: bucket }))]}
+          />
+        ),
+      },
+      {
+        key: "vendor",
+        label: "Vendor",
+        filter: (
+          <Select
+            label="Vendor"
+            labelHidden
+            value={data.filters.vendor}
+            onChange={(value) => updateParams({ vendor: value })}
+            options={[{ label: "All vendors", value: "" }, ...data.vendors.map((name) => ({ label: name, value: name }))]}
+          />
+        ),
+      },
     ],
-    [data.filters.status, updateParams],
+    [data.filters.status, data.filters.vendor, data.filters.due, data.vendors, updateParams],
   );
+
+  const { smDown } = useBreakpoints();
+  const resourceIds = useMemo(() => data.rows.map((row) => ({ id: row.variantId })), [data.rows]);
+  const { selectedResources, allResourcesSelected, handleSelectionChange, clearSelection } = useIndexResourceState(resourceIds);
+  // A new page or filter shows other rows, so an old selection would be invisible.
+  const shownKey = data.rows.map((row) => row.variantId).join();
+  useEffect(() => clearSelection(), [shownKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (data.missingCredentials) {
     return <MissingCredentials />;
   }
 
+  const sortIndex = data.sort ? COLUMN_SORT.indexOf(data.sort.key) : undefined;
+  const applied = [
+    data.filters.status && { key: "status", label: `Status: ${STATUS_LABEL[data.filters.status] ?? data.filters.status}`, onRemove: () => updateParams({ status: "" }) },
+    data.filters.vendor && { key: "vendor", label: `Vendor: ${data.filters.vendor}`, onRemove: () => updateParams({ vendor: "" }) },
+    data.filters.due && isDueBucket(data.filters.due) && { key: "due", label: `Order plan: ${DUE_LABEL[data.filters.due]}`, onRemove: () => updateParams({ due: "" }) },
+  ].filter((filter): filter is { key: string; label: string; onRemove: () => void } => Boolean(filter));
   const totalPages = Math.max(1, Math.ceil(data.total / PER_PAGE));
   const summary = data.summary;
 
@@ -275,6 +397,8 @@ export default function Dashboard() {
         )}
 
         {data.sync && <SyncStatus info={data.sync} />}
+
+        {data.setup.length > 0 && <SetupGuide steps={data.setup} />}
 
         {data.overLimit && (
           <Banner tone="warning" title={`You have ${data.skuCount.toLocaleString()} variants, above your plan's limit of ${data.limit?.toLocaleString()}`}>
@@ -294,12 +418,29 @@ export default function Dashboard() {
         )}
 
         {summary && (
-          <InlineGrid columns={{ xs: 2, md: 4 }} gap="400">
-            <SummaryCard label="Reorder now" value={String(summary.critical)} tone={summary.critical > 0 ? "critical" : undefined} />
-            <SummaryCard label="Reorder soon" value={String(summary.low)} tone={summary.low > 0 ? "caution" : undefined} />
-            <SummaryCard label="Units to order" value={summary.unitsToOrder.toLocaleString()} />
-            <SummaryCard label="Order value (at cost)" value={summary.orderValue > 0 ? money(summary.orderValue) : "—"} />
-          </InlineGrid>
+          <>
+            <InlineGrid columns={{ xs: 2, md: 4 }} gap="400">
+              <SummaryCard
+                label="Reorder now"
+                value={summary.critical.toLocaleString()}
+                help={`${summary.low.toLocaleString()} more soon`}
+                tone={summary.critical > 0 ? "critical" : undefined}
+              />
+              <SummaryCard
+                label="Sales at risk"
+                value={summary.salesAtRisk > 0 ? money(summary.salesAtRisk) : "None"}
+                help={
+                  summary.salesAtRisk > 0
+                    ? `${summary.productsAtRisk.toLocaleString()} ${summary.productsAtRisk === 1 ? "product runs" : "products run"} out before a new order could arrive`
+                    : "Everything lasts until a new order arrives"
+                }
+                tone={summary.salesAtRisk > 0 ? "caution" : undefined}
+              />
+              <SummaryCard label="Units to order" value={summary.unitsToOrder.toLocaleString()} help="Across all suppliers" />
+              <SummaryCard label="Order value" value={summary.orderValue > 0 ? money(summary.orderValue) : "—"} help="At cost, in your store's currency" />
+            </InlineGrid>
+            <OrderPlanCard plan={data.orderPlan} active={data.filters.due} onSelect={(due) => updateParams({ due })} />
+          </>
         )}
 
         {data.sync?.hasData && (
@@ -334,15 +475,11 @@ export default function Dashboard() {
                 updateParams({ search: "" });
               }}
               filters={statusFilter}
-              appliedFilters={
-                data.filters.status
-                  ? [{ key: "status", label: `Status: ${STATUS_LABEL[data.filters.status] ?? data.filters.status}`, onRemove: () => updateParams({ status: "" }) }]
-                  : []
-              }
+              appliedFilters={applied}
               onClearAll={() => {
                 cancelSearch();
                 setQueryValue("");
-                updateParams({ status: "", search: "" });
+                updateParams({ status: "", search: "", vendor: "", due: "" });
               }}
             />
             {data.rows.length === 0 ? (
@@ -355,18 +492,35 @@ export default function Dashboard() {
               </Box>
             ) : (
               <IndexTable
+                condensed={smDown}
                 resourceName={{ singular: "variant", plural: "variants" }}
                 itemCount={data.rows.length}
-                selectable={false}
+                selectedItemsCount={allResourcesSelected ? "All" : selectedResources.length}
+                onSelectionChange={handleSelectionChange}
+                promotedBulkActions={[
+                  {
+                    content: "Create purchase order",
+                    onAction: () => navigate(`/app/purchase-orders?variants=${selectedResources.map(shortId).join(",")}`),
+                  },
+                ]}
                 headings={[
                   { title: "Product" },
-                  { title: "SKU" },
+                  { title: `Sales, ${SPARK_WEEKS} weeks` },
                   { title: "Available", alignment: "end" },
                   { title: "Forecast / day", alignment: "end" },
                   { title: "Days left", alignment: "end" },
+                  { title: "Order by" },
                   { title: "Status" },
                   { title: "Order qty", alignment: "end" },
                 ]}
+                sortable={COLUMN_SORT.map((key) => key !== null)}
+                sortColumnIndex={sortIndex}
+                sortDirection={data.sort?.direction === "desc" ? "descending" : "ascending"}
+                defaultSortDirection="ascending"
+                onSort={(index, direction) => {
+                  const key = COLUMN_SORT[index];
+                  if (key) updateParams({ sort: key, dir: direction === "descending" ? "desc" : "" });
+                }}
                 pagination={{
                   hasPrevious: data.page > 1,
                   onPrevious: () => updateParams({ page: String(data.page - 1) }, true),
@@ -375,8 +529,39 @@ export default function Dashboard() {
                   label: `${(data.page - 1) * PER_PAGE + 1}–${Math.min(data.page * PER_PAGE, data.total)} of ${data.total}`,
                 }}
               >
-                {data.rows.map((row, index) => (
-                  <IndexTable.Row id={row.variantId} key={row.variantId} position={index}>
+                {data.rows.map((row, index) =>
+                  smDown ? (
+                  <IndexTable.Row id={row.variantId} key={row.variantId} position={index} selected={selectedResources.includes(row.variantId)}>
+                    <Box padding="300">
+                      <BlockStack gap="150">
+                        <InlineStack align="space-between" blockAlign="start" gap="200" wrap={false}>
+                          <Link url={`/app/variants/${encodeURIComponent(row.variantId)}`} monochrome removeUnderline dataPrimaryLink>
+                            <Text as="span" fontWeight="semibold">
+                              {row.title}
+                            </Text>
+                          </Link>
+                          <StatusBadge row={row} />
+                        </InlineStack>
+                        <InlineStack align="space-between" blockAlign="end" gap="200" wrap={false}>
+                          <BlockStack gap="050">
+                            <Text as="span" variant="bodySm" tone="subdued">
+                              {`${row.available} in stock${row.incoming > 0 ? `, ${row.incoming} on the way` : ""}, ${row.forecastPerDay.toFixed(1)} a day`}
+                            </Text>
+                            <Text as="span">
+                              {row.suggestedOrderQty > 0
+                                ? `Order ${row.suggestedOrderQty} ${row.orderInDays === 0 ? "today" : row.orderBy ? `by ${formatOrderBy(row)}` : ""}`
+                                : row.daysToStockout === null
+                                  ? "Nothing to order"
+                                  : `Lasts about ${formatDays(row.daysToStockout)} days`}
+                            </Text>
+                          </BlockStack>
+                          <Sparkline values={row.weekly} label={`Sales of ${row.title}`} />
+                        </InlineStack>
+                      </BlockStack>
+                    </Box>
+                  </IndexTable.Row>
+                  ) : (
+                  <IndexTable.Row id={row.variantId} key={row.variantId} position={index} selected={selectedResources.includes(row.variantId)}>
                     <IndexTable.Cell>
                       <BlockStack gap="050">
                         <Link url={`/app/variants/${encodeURIComponent(row.variantId)}`} monochrome removeUnderline dataPrimaryLink>
@@ -384,17 +569,13 @@ export default function Dashboard() {
                             {row.title}
                           </Text>
                         </Link>
-                        {row.overridden && (
-                          <Text as="span" variant="bodySm" tone="subdued">
-                            Custom settings
-                          </Text>
-                        )}
+                        <Text as="span" variant="bodySm" tone="subdued">
+                          {[row.sku, row.overridden && "custom settings"].filter(Boolean).join(" · ") || "No SKU"}
+                        </Text>
                       </BlockStack>
                     </IndexTable.Cell>
                     <IndexTable.Cell>
-                      <Text as="span" tone="subdued">
-                        {row.sku || "—"}
-                      </Text>
+                      <Sparkline values={row.weekly} label={`Sales of ${row.title}`} />
                     </IndexTable.Cell>
                     <IndexTable.Cell>
                       <Text as="span" alignment="end" numeric>
@@ -413,7 +594,12 @@ export default function Dashboard() {
                       </Text>
                     </IndexTable.Cell>
                     <IndexTable.Cell>
-                      <Badge tone={STATUS_TONE[row.status]}>{STATUS_LABEL[row.status]}</Badge>
+                      <Text as="span" fontWeight={row.orderInDays === 0 ? "semibold" : "regular"}>
+                        {formatOrderBy(row)}
+                      </Text>
+                    </IndexTable.Cell>
+                    <IndexTable.Cell>
+                      <StatusBadge row={row} />
                     </IndexTable.Cell>
                     <IndexTable.Cell>
                       <Text as="span" alignment="end" numeric fontWeight={row.suggestedOrderQty > 0 ? "semibold" : "regular"} tone={row.suggestedOrderQty > 0 ? undefined : "subdued"}>
@@ -421,7 +607,8 @@ export default function Dashboard() {
                       </Text>
                     </IndexTable.Cell>
                   </IndexTable.Row>
-                ))}
+                  ),
+                )}
               </IndexTable>
             )}
           </Card>
